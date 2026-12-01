@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Раскладка ФБС под КТП-10(6)/0,4 кВ — by airatsaid</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .cad-font {
+      font-family: 'JetBrains Mono', 'ISOCPEUR', monospace;
+    }
+    /* Стилизация скроллбаров для аккуратного инженерного вида */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Инженерная сетка на фоне области чертежа */
+    .cad-grid-bg {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(to right, rgba(226, 232, 240, 0.55) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(226, 232, 240, 0.55) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Всплывающее уведомление (вместо alert) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-3 text-sm font-medium">
+      <span id="toast-icon" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+      <span id="toast-msg">Готово</span>
+    </div>
+  </div>
+
+  <!-- Верхняя панель заголовка -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Иконка чертежа / фундамента -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="5" width="18" height="14" rx="1.5" />
+            <rect x="6.5" y="8.5" width="11" height="7" rx="0.5" stroke="#fca5a5" />
+            <line x1="3" y1="9" x2="6.5" y2="9" />
+            <line x1="17.5" y1="15" x2="21" y2="15" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+            Подбор и раскладка блоков ФБС под КТП-10(6)/0,4 кВ
+          </h1>
+          <p class="text-xs text-slate-500">
+            Автоматическая оптимизация по ГОСТ 13579-78 • Инженерный чертёж и экспорт в AutoCAD (.dxf)
+          </p>
+        </div>
+      </div>
+
+      <!-- Бейдж автора -->
+      <div class="flex items-center gap-2.5">
+        <span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+          ГОСТ 13579-78
+        </span>
+        <div class="px-3 py-1.5 rounded-full bg-slate-900 text-white text-xs font-semibold tracking-wide shadow-sm flex items-center gap-1.5 select-none">
+          <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+          <span>by airatsaid</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Основной рабочий контейнер -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- ЛЕВАЯ КОЛОНКА: Параметры и сводка -->
+    <aside class="lg:col-span-4 xl:col-span-3 flex flex-col gap-5">
+
+      <!-- Карточка ввода габаритов -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-red-500 rounded-full"></span>
+            Габариты рамы КТП
+          </h2>
+          <!-- Переключатель единиц измерения -->
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="group">
+            <button type="button" id="unit-mm" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-xs transition cursor-pointer">
+              мм
+            </button>
+            <button type="button" id="unit-m" class="px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
+              м
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Длина КТП -->
+          <div>
+            <label for="input-length" class="block text-xs font-semibold text-slate-600 mb-1.5">
+              Длина рамы КТП (<span class="cad-font">L<sub>ктп</sub></span>)
+            </label>
+            <div class="relative flex items-center">
+              <input
+                type="number"
+                id="input-length"
+                value="4150"
+                step="10"
+                min="500"
+                max="20000"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition pr-12"
+              />
+              <span id="label-unit-l" class="absolute right-3.5 text-xs font-semibold text-slate-400 pointer-events-none">
+                мм
+              </span>
+            </div>
+          </div>
+
+          <!-- Ширина КТП -->
+          <div>
+            <label for="input-width" class="block text-xs font-semibold text-slate-600 mb-1.5">
+              Ширина рамы КТП (<span class="cad-font">B<sub>ктп</sub></span>)
+            </label>
+            <div class="relative flex items-center">
+              <input
+                type="number"
+                id="input-width"
+                value="2100"
+                step="10"
+                min="500"
+                max="15000"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition pr-12"
+              />
+              <span id="label-unit-b" class="absolute right-3.5 text-xs font-semibold text-slate-400 pointer-events-none">
+                мм
+              </span>
+            </div>
+          </div>
+
+          <!-- Быстрые пресеты типовых КТП -->
+          <div>
+            <span class="block text-[11px] font-medium text-slate-400 mb-1.5">Быстрый выбор типовых КТП:</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-l="4150" data-b="2100" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">
+                4150×2100
+              </button>
+              <button type="button" data-l="3200" data-b="2000" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition cursor-pointer">
+                3200×2000
+              </button>
+              <button type="button" data-l="5200" data-b="2800" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition cursor-pointer">
+                5200×2800
+              </button>
+              <button type="button" data-l="6400" data-b="3100" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition cursor-pointer">
+                6400×3100
+              </button>
+            </div>
+          </div>
+
+          <!-- Переключатель контура заземления -->
+          <div class="pt-3 border-t border-slate-100">
+            <label class="flex items-center justify-between cursor-pointer select-none">
+              <div>
+                <span class="block text-xs font-semibold text-slate-800">Контур заземления</span>
+                <span class="block text-[11px] text-slate-500">Отступ 1000 мм, уголок 50×50×5</span>
+              </div>
+              <div class="relative">
+                <input type="checkbox" id="toggle-grounding" checked class="sr-only peer" />
+                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+              </div>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Карточка сводных расчётных параметров -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 mb-4">
+          <span class="w-1.5 h-4 bg-blue-600 rounded-full"></span>
+          Сводка по фундаменту
+        </h2>
+
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+            <span class="block text-[11px] text-slate-500 mb-0.5">Габарит ФБС</span>
+            <span id="stat-fund-size" class="text-sm font-bold text-blue-700 cad-font">4380 × 2400 мм</span>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+            <span class="block text-[11px] text-slate-500 mb-0.5">Контур ЗУ</span>
+            <span id="stat-ground-size" class="text-sm font-bold text-slate-800 cad-font">6380 × 4400 мм</span>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+            <span class="block text-[11px] text-slate-500 mb-0.5">Свес по длине</span>
+            <span id="stat-margin-l" class="text-sm font-semibold text-emerald-700 cad-font">+115 мм / стор.</span>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+            <span class="block text-[11px] text-slate-500 mb-0.5">Свес по ширине</span>
+            <span id="stat-margin-b" class="text-sm font-semibold text-emerald-700 cad-font">+150 мм / стор.</span>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+            <span class="block text-[11px] text-slate-500 mb-0.5">Объём бетона</span>
+            <span id="stat-volume" class="text-sm font-bold text-slate-800">2.73 м³</span>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+            <span class="block text-[11px] text-slate-500 mb-0.5">Общая масса</span>
+            <span id="stat-weight" class="text-sm font-bold text-slate-800">6.48 т</span>
+          </div>
+        </div>
+
+        <!-- Легенда чертежа -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70 space-y-2 text-xs">
+          <div class="font-semibold text-slate-700 mb-1">Условные обозначения:</div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-5 h-1 bg-red-600 rounded-xs shrink-0"></span>
+            <span class="text-slate-600">Рама / основание КТП</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-5 h-1 bg-blue-700 rounded-xs shrink-0"></span>
+            <span class="text-slate-600">Наружный контур фундамента ФБС</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-5 h-2.5 border border-fuchsia-600 bg-fuchsia-50/50 rounded-xs shrink-0"></span>
+            <span class="text-slate-600">Блоки ФБС с торцевыми пазами</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-5 h-0.5 bg-blue-500 shrink-0"></span>
+            <span class="text-slate-600">Наружный контур заземления (1000 мм)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Карточка справочника блоков -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+          Применяемые блоки (ГОСТ 13579-78)
+        </h3>
+        <ul class="space-y-2 text-xs text-slate-600">
+          <li class="flex justify-between items-center py-1 border-b border-slate-100">
+            <span class="font-semibold text-slate-800">ФБС 24.4.6-т</span>
+            <span class="cad-font text-slate-500">2380×400×580 • 1.30 т</span>
+          </li>
+          <li class="flex justify-between items-center py-1 border-b border-slate-100">
+            <span class="font-semibold text-slate-800">ФБС 12.4.6-т</span>
+            <span class="cad-font text-slate-500">1180×400×580 • 0.64 т</span>
+          </li>
+          <li class="flex justify-between items-center py-1">
+            <span class="font-semibold text-slate-800">ФБС 9.4.6-т</span>
+            <span class="cad-font text-slate-500">880×400×580 • 0.47 т</span>
+          </li>
+        </ul>
+      </section>
+
+    </aside>
+
+    <!-- ПРАВАЯ КОЛОНКА: Инженерный чертёж SVG и Спецификация -->
+    <div class="lg:col-span-8 xl:col-span-9 flex flex-col gap-5">
+
+      <!-- Блок чертежа -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <!-- Панель инструментов чертежа -->
+        <div class="px-4 sm:px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-700">
+              План раскладки блоков ФБС (М 1:25)
+            </span>
+            <span id="layout-summary-badge" class="hidden sm:inline-block px-2.5 py-0.5 rounded-md text-xs font-medium bg-emerald-100 text-emerald-800">
+              Приоритет крупным блокам
+            </span>
+          </div>
+
+          <!-- Управление масштабом и экспорт -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Зум -->
+            <div class="inline-flex items-center rounded-xl bg-white border border-slate-300 shadow-2xs overflow-hidden">
+              <button type="button" id="zoom-out" title="Уменьшить" class="p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+              </button>
+              <span id="zoom-level" class="px-2 text-xs font-semibold text-slate-700 select-none min-w-[48px] text-center">100%</span>
+              <button type="button" id="zoom-in" title="Увеличить" class="p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+              <button type="button" id="zoom-reset" title="Сбросить масштаб" class="px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 border-l border-slate-200 transition cursor-pointer">
+                Сброс
+              </button>
+            </div>
+
+            <!-- Экспорт DXF -->
+            <button type="button" id="btn-export-dxf" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+              </svg>
+              <span>Скачать DXF (AutoCAD)</span>
+            </button>
+
+            <!-- Экспорт SVG -->
+            <button type="button" id="btn-export-svg" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold shadow-2xs transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1m-4-4-4 4m0 0-4-4m4 4V4"/>
+              </svg>
+              <span>Скачать SVG</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Холст SVG -->
+        <div id="canvas-viewport" class="relative w-full h-[460px] sm:h-[540px] cad-grid-bg overflow-hidden select-none cursor-grab active:cursor-grabbing flex items-center justify-center">
+          <svg id="cad-svg" xmlns="http://www.w3.org/2000/svg" class="w-full h-full block"></svg>
+
+          <!-- Подсказка навигации в углу холста -->
+          <div class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-xs border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] text-slate-500 pointer-events-none">
+            Колёсико мыши — масштаб • Перетаскивание — панорамирование
+          </div>
+        </div>
+      </section>
+
+      <!-- Блок спецификации (Таблица ВОР) -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">
+              Спецификация элементов фундамента (Ведомость объёмов работ)
+            </h2>
+            <p class="text-xs text-slate-500">
+              Автоматический подсчёт по ГОСТ 13579-78 с учётом перевязки углов и монтажных швов 20 мм
+            </p>
+          </div>
+          <button type="button" id="btn-copy-table" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <span>Копировать таблицу (для Excel)</span>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table id="spec-table" class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-100/80 text-slate-700 border-b border-slate-200 font-semibold">
+                <th class="py-3 px-4 w-14 text-center">Поз.</th>
+                <th class="py-3 px-4">Обозначение</th>
+                <th class="py-3 px-4">Наименование и марка</th>
+                <th class="py-3 px-4 text-center">Габариты (Д×Ш×В), мм</th>
+                <th class="py-3 px-4 text-center">Кол-во, шт.</th>
+                <th class="py-3 px-4 text-right">Масса ед., т</th>
+                <th class="py-3 px-4 text-right">Масса всего, т</th>
+              </tr>
+            </thead>
+            <tbody id="spec-tbody" class="divide-y divide-slate-200 text-slate-700">
+              <!-- Заполняется через JS -->
+            </tbody>
+            <tfoot id="spec-tfoot" class="bg-slate-50 font-bold text-slate-900 border-t-2 border-slate-300">
+              <!-- Итоговая строка через JS -->
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    /**
+     * Справочник допустимых блоков ФБС по ГОСТ 13579-78
+     */
+    const BLOCK_TYPES = [
+      {
+        id: 'FBS_24',
+        code: 'ФБС 24.4.6-т',
+        fullName: 'Блок фундаментный ФБС 24.4.6-т',
+        gost: 'ГОСТ 13579-78',
+        length: 2380,
+        width: 400,
+        height: 580,
+        weight: 1.30,
+        volume: 0.552
+      },
+      {
+        id: 'FBS_12',
+        code: 'ФБС 12.4.6-т',
+        fullName: 'Блок фундаментный ФБС 12.4.6-т',
+        gost: 'ГОСТ 13579-78',
+        length: 1180,
+        width: 400,
+        height: 580,
+        weight: 0.64,
+        volume: 0.274
+      },
+      {
+        id: 'FBS_9',
+        code: 'ФБС 9.4.6-т',
+        fullName: 'Блок фундаментный ФБС 9.4.6-т',
+        gost: 'ГОСТ 13579-78',
+        length: 880,
+        width: 400,
+        height: 580,
+        weight: 0.47,
+        volume: 0.204
+      }
+    ];
+
+    const BLOCK_WIDTH = 400;   // Толщина стены из блоков (мм)
+    const JOINT_GAP = 20;      // Монтажный шов между блоками (мм)
+    const GROUND_OFFSET = 1000;// Отступ контура заземления от края фундамента (мм)
+
+    // Глобальное состояние приложения
+    const state = {
+      unit: 'mm',
+      ktpLengthMm: 4150,
+      ktpWidthMm: 2100,
+      showGrounding: true,
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      isDragging: false,
+      dragStartX: 0,
+      dragStartY: 0,
+      currentSolution: null
+    };
+
+    /**
+     * Всплывающее уведомление (замена alert)
+     */
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-msg');
+      if (!toast || !msgEl) return;
+      msgEl.textContent = message;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3200);
+    }
+
+    /**
+     * Генерация всех допустимых комбинаций блоков для одного ряда
+     */
+    function getRowCombinations(minSpan, maxSpan) {
+      const maxBlocks = 10;
+      const results = [];
+
+      function search(currentCombo, startIdx) {
+        if (currentCombo.length > 0) {
+          const sumLengths = currentCombo.reduce((acc, b) => acc + b.length, 0);
+          const gaps = (currentCombo.length - 1) * JOINT_GAP;
+          const span = sumLengths + gaps;
+
+          if (span >= minSpan && span <= maxSpan) {
+            const count24 = currentCombo.filter(b => b.id === 'FBS_24').length;
+            const count12 = currentCombo.filter(b => b.id === 'FBS_12').length;
+            results.push({
+              combo: [...currentCombo],
+              span,
+              blockCount: currentCombo.length,
+              count24,
+              count12
+            });
+          }
+          if (span >= maxSpan) return;
+        }
+
+        if (currentCombo.length >= maxBlocks) return;
+
+        for (let i = startIdx; i < BLOCK_TYPES.length; i++) {
+          currentCombo.push(BLOCK_TYPES[i]);
+          search(currentCombo, i);
+          currentCombo.pop();
+        }
+      }
+
+      search([], 0);
+      return results;
+    }
+
+    /**
+     * Оценка кандидата фундамента по критериям:
+     * 1) Опирание рамы КТП максимально близко к середине блоков ФБС (идеальный наружный размер = размер КТП + 400 мм)
+     * 2) Минимальный отступ рамы от наружного края блока не менее 80 мм (чтобы рама не свешивалась и не скалывала край)
+     * 3) При близкой геометрии (разница <= 140 мм) — приоритет крупным блокам (меньше стыков, больше ФБС 24.4.6-т)
+     */
+    function scoreDimensionCandidate(outerDim, ktpDim, rowInfo) {
+      const marginPerSide = (outerDim - ktpDim) / 2;
+      // Минимальный защитный отступ от края блока 400 мм до рамы КТП — 80 мм (середина блока = 200 мм)
+      if (marginPerSide < 80) return Infinity;
+
+      const idealOuter = ktpDim + BLOCK_WIDTH; // При этом marginPerSide = 200 мм (ровно середина блока 400 мм)
+      const centerDeviation = Math.abs(outerDim - idealOuter);
+
+      // Штраф за отклонение от осевой линии блока + небольшой бонус за крупные блоки и малое число стыков
+      const blockPenalty = rowInfo.blockCount * 35 - rowInfo.count24 * 25 - rowInfo.count12 * 10;
+      return centerDeviation + blockPenalty;
+    }
+
+    /**
+     * Полный расчёт геометрии фундамента и раскладки каждого блока.
+     * Сравнивает две схемы перевязки углов:
+     * - Схема 'windmill' («мельницей», как на чертеже 3680x2160): каждая из 4 стен заходит на 1 угол (L = L_ряда + 400, B = B_ряда + 400)
+     * - Схема 'symmetric' (симметричная, как на чертеже 4380x2400): торцевые стены на всю ширину, продольные между ними
+     */
+    function calculateFoundation(ktpL, ktpB) {
+      const safeL = Math.max(500, Math.min(20000, ktpL));
+      const safeB = Math.max(500, Math.min(15000, ktpB));
+
+      // Минимально допустимый наружный размер фундамента, чтобы отступ от края блока был >= 80 мм
+      const minAllowedL = safeL + 160;
+      const maxAllowedL = safeL + 1400;
+      const minAllowedB = safeB + 160;
+      const maxAllowedB = safeB + 1400;
+
+      // 1. Подбираем варианты для схемы «мельницей» (windmill):
+      // Наружный габарит L = rowL + 400 + 20 (шов), B = rowB + 400
+      const wmRowsL = getRowCombinations(Math.max(880, minAllowedL - BLOCK_WIDTH - JOINT_GAP), maxAllowedL - BLOCK_WIDTH);
+      const wmRowsB = getRowCombinations(Math.max(880, minAllowedB - BLOCK_WIDTH), maxAllowedB - BLOCK_WIDTH);
+
+      let bestWmL = null;
+      let bestWmLScore = Infinity;
+      wmRowsL.forEach(r => {
+        const outerL = r.span + BLOCK_WIDTH + JOINT_GAP;
+        const sc = scoreDimensionCandidate(outerL, safeL, r);
+        if (sc < bestWmLScore) {
+          bestWmLScore = sc;
+          bestWmL = { row: r, outerL };
+        }
+      });
+
+      let bestWmB = null;
+      let bestWmBScore = Infinity;
+      wmRowsB.forEach(r => {
+        const outerB = r.span + BLOCK_WIDTH;
+        const sc = scoreDimensionCandidate(outerB, safeB, r);
+        if (sc < bestWmBScore) {
+          bestWmBScore = sc;
+          bestWmB = { row: r, outerB };
+        }
+      });
+
+      // 2. Подбираем варианты для симметричной схемы (symmetric):
+      // Наружный габарит B = rowB, L = rowL + 2 * 400 + 20 (шов)
+      const symRowsL = getRowCombinations(Math.max(880, minAllowedL - 2 * BLOCK_WIDTH - JOINT_GAP), maxAllowedL - 2 * BLOCK_WIDTH);
+      const symRowsB = getRowCombinations(Math.max(880, minAllowedB), maxAllowedB);
+
+      let bestSymL = null;
+      let bestSymLScore = Infinity;
+      symRowsL.forEach(r => {
+        const outerL = r.span + 2 * BLOCK_WIDTH + JOINT_GAP;
+        const sc = scoreDimensionCandidate(outerL, safeL, r);
+        if (sc < bestSymLScore) {
+          bestSymLScore = sc;
+          bestSymL = { row: r, outerL };
+        }
+      });
+
+      let bestSymB = null;
+      let bestSymBScore = Infinity;
+      symRowsB.forEach(r => {
+        const outerB = r.span;
+        const sc = scoreDimensionCandidate(outerB, safeB, r);
+        if (sc < bestSymBScore) {
+          bestSymBScore = sc;
+          bestSymB = { row: r, outerB };
+        }
+      });
+
+      const wmTotalScore = bestWmLScore + bestWmBScore;
+      const symTotalScore = bestSymLScore + bestSymBScore;
+
+      // Выбираем схему, обеспечивающую более точное опирание по центру блоков и компактность
+      const useWindmill = wmTotalScore <= symTotalScore && bestWmL && bestWmB;
+
+      let fundL, fundB, longCombo, transCombo;
+      const placedBlocks = [];
+
+      if (useWindmill) {
+        fundL = bestWmL.outerL;
+        fundB = bestWmB.outerB;
+
+        // Верхний ряд: начинается от левого наружного угла (x = 0) и идёт вправо, оставляя справа 400 мм под правую стену
+        longCombo = [...bestWmL.row.combo].sort((a, b) => a.length - b.length); // например 880 + 2380
+        let curX = 0;
+        longCombo.forEach(blk => {
+          placedBlocks.push({
+            ...blk,
+            orientation: 'horizontal',
+            side: 'top',
+            x: curX,
+            y: 0,
+            w: blk.length,
+            h: BLOCK_WIDTH
+          });
+          curX += blk.length + JOINT_GAP;
+        });
+
+        // Нижний ряд: симметрично в противоположную сторону — упирается в правый наружный угол (x = fundL)
+        const bottomCombo = [...bestWmL.row.combo].sort((a, b) => b.length - a.length); // например 2380 + 880
+        curX = BLOCK_WIDTH + JOINT_GAP;
+        bottomCombo.forEach(blk => {
+          placedBlocks.push({
+            ...blk,
+            orientation: 'horizontal',
+            side: 'bottom',
+            x: curX,
+            y: fundB - BLOCK_WIDTH,
+            w: blk.length,
+            h: BLOCK_WIDTH
+          });
+          curX += blk.length + JOINT_GAP;
+        });
+
+        // Левый ряд: начинается ниже верхнего блока (y = 400) и идёт до нижнего наружного угла (y = fundB)
+        transCombo = [...bestWmB.row.combo].sort((a, b) => a.length - b.length);
+        let curY = BLOCK_WIDTH;
+        transCombo.forEach(blk => {
+          placedBlocks.push({
+            ...blk,
+            orientation: 'vertical',
+            side: 'left',
+            x: 0,
+            y: curY,
+            w: BLOCK_WIDTH,
+            h: blk.length
+          });
+          curY += blk.length + JOINT_GAP;
+        });
+
+        // Правый ряд: начинается от верхнего наружного угла (y = 0) и идёт до верхнего края нижнего блока (y = fundB - 400)
+        curY = 0;
+        transCombo.forEach(blk => {
+          placedBlocks.push({
+            ...blk,
+            orientation: 'vertical',
+            side: 'right',
+            x: fundL - BLOCK_WIDTH,
+            y: curY,
+            w: BLOCK_WIDTH,
+            h: blk.length
+          });
+          curY += blk.length + JOINT_GAP;
+        });
+      } else {
+        // Классическая симметричная перевязка (если она даёт лучшее попадание в центр блока, например 4150x2100 -> 4380x2400)
+        const fallbackL = bestSymL || {
+          row: { combo: [BLOCK_TYPES[0], BLOCK_TYPES[1]], span: 3580 },
+          outerL: 4400
+        };
+        const fallbackB = bestSymB || {
+          row: { combo: [BLOCK_TYPES[0]], span: 2380 },
+          outerB: 2380
+        };
+
+        fundL = fallbackL.outerL;
+        fundB = fallbackB.outerB;
+
+        transCombo = [...fallbackB.row.combo].sort((a, b) => a.length - b.length);
+        longCombo = [...fallbackL.row.combo].sort((a, b) => a.length - b.length);
+
+        let curY = 0;
+        transCombo.forEach(blk => {
+          placedBlocks.push({
+            ...blk,
+            orientation: 'vertical',
+            side: 'left',
+            x: 0,
+            y: curY,
+            w: BLOCK_WIDTH,
+            h: blk.length
+          });
+          curY += blk.length + JOINT_GAP;
+        });
+
+        curY = 0;
+        transCombo.forEach(blk => {
+          placedBlocks.push({
+            ...blk,
+            orientation: 'vertical',
+            side: 'right',
+            x: fundL - BLOCK_WIDTH,
+            y: curY,
+            w: BLOCK_WIDTH,
+            h: blk.length
+          });
+          curY += blk.length + JOINT_GAP;
+        });
+
+        const sideEndGap = JOINT_GAP / 2;
+        let curX = BLOCK_WIDTH + sideEndGap;
+        longCombo.forEach(blk => {
+          placedBlocks.push({
+            ...blk,
+            orientation: 'horizontal',
+            side: 'top',
+            x: curX,
+            y: 0,
+            w: blk.length,
+            h: BLOCK_WIDTH
+          });
+          curX += blk.length + JOINT_GAP;
+        });
+
+        curX = BLOCK_WIDTH + sideEndGap;
+        longCombo.forEach(blk => {
+          placedBlocks.push({
+            ...blk,
+            orientation: 'horizontal',
+            side: 'bottom',
+            x: curX,
+            y: fundB - BLOCK_WIDTH,
+            w: blk.length,
+            h: BLOCK_WIDTH
+          });
+          curX += blk.length + JOINT_GAP;
+        });
+      }
+
+      // 4. Подсчёт спецификации
+      const specMap = new Map();
+      BLOCK_TYPES.forEach(bt => {
+        specMap.set(bt.id, { ...bt, count: 0, totalWeight: 0, totalVolume: 0 });
+      });
+
+      placedBlocks.forEach(pb => {
+        const entry = specMap.get(pb.id);
+        entry.count += 1;
+        entry.totalWeight += pb.weight;
+        entry.totalVolume += pb.volume;
+      });
+
+      const specList = Array.from(specMap.values()).filter(item => item.count > 0);
+      const totalBlocks = specList.reduce((acc, i) => acc + i.count, 0);
+      const totalWeight = specList.reduce((acc, i) => acc + i.totalWeight, 0);
+      const totalVolume = specList.reduce((acc, i) => acc + i.totalVolume, 0);
+
+      // 5. Координаты рамы КТП (строго по центру фундамента)
+      const ktpX = (fundL - safeL) / 2;
+      const ktpY = (fundB - safeB) / 2;
+
+      return {
+        ktpL: safeL,
+        ktpB: safeB,
+        ktpX,
+        ktpY,
+        fundL,
+        fundB,
+        marginLPerSide: (fundL - safeL) / 2,
+        marginBPerSide: (fundB - safeB) / 2,
+        groundL: fundL + 2 * GROUND_OFFSET,
+        groundB: fundB + 2 * GROUND_OFFSET,
+        placedBlocks,
+        specList,
+        totalBlocks,
+        totalWeight,
+        totalVolume
+      };
+    }
+
+    /**
+     * Обновление UI: карточки сводки и таблицы спецификации
+     */
+    function updateStatsAndTable(sol) {
+      document.getElementById('stat-fund-size').textContent = `${sol.fundL} × ${sol.fundB} мм`;
+      document.getElementById('stat-ground-size').textContent = state.showGrounding
+        ? `${sol.groundL} × ${sol.groundB} мм`
+        : 'Отключён';
+
+      const mL = Number.isInteger(sol.marginLPerSide) ? sol.marginLPerSide : sol.marginLPerSide.toFixed(1);
+      const mB = Number.isInteger(sol.marginBPerSide) ? sol.marginBPerSide : sol.marginBPerSide.toFixed(1);
+      document.getElementById('stat-margin-l').textContent = `+${mL} мм / стор.`;
+      document.getElementById('stat-margin-b').textContent = `+${mB} мм / стор.`;
+
+      document.getElementById('stat-volume').textContent = `${sol.totalVolume.toFixed(2)} м³`;
+      document.getElementById('stat-weight').textContent = `${sol.totalWeight.toFixed(2)} т`;
+
+      // Заполнение таблицы ВОР
+      const tbody = document.getElementById('spec-tbody');
+      const tfoot = document.getElementById('spec-tfoot');
+      tbody.innerHTML = '';
+
+      sol.specList.forEach((item, index) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/80 transition';
+        tr.innerHTML = `
+          <td class="py-3 px-4 text-center font-medium text-slate-500">${index + 1}</td>
+          <td class="py-3 px-4 font-medium text-slate-600">${item.gost}</td>
+          <td class="py-3 px-4 font-semibold text-slate-900">${item.fullName}</td>
+          <td class="py-3 px-4 text-center cad-font text-slate-700">${item.length}×${item.width}×${item.height}</td>
+          <td class="py-3 px-4 text-center font-bold text-blue-700">${item.count}</td>
+          <td class="py-3 px-4 text-right cad-font">${item.weight.toFixed(2)}</td>
+          <td class="py-3 px-4 text-right font-semibold cad-font">${item.totalWeight.toFixed(2)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="4" class="py-3 px-4 text-right uppercase text-xs tracking-wider text-slate-600">
+            Итого по фундаменту (объём бетона: ${sol.totalVolume.toFixed(2)} м³):
+          </td>
+          <td class="py-3 px-4 text-center text-blue-700">${sol.totalBlocks} шт.</td>
+          <td class="py-3 px-4 text-right text-slate-400">—</td>
+          <td class="py-3 px-4 text-right text-slate-900">${sol.totalWeight.toFixed(2)} т</td>
+        </tr>
+      `;
+    }
+
+    /**
+     * Генерация инженерного SVG-чертежа в стиле AutoCAD
+     */
+    function renderCADDrawing(sol) {
+      const svg = document.getElementById('cad-svg');
+
+      // Определяем общие границы чертежа для автоматического вписывания в viewBox
+      const outerPad = state.showGrounding ? GROUND_OFFSET : 0;
+      const minX = -outerPad - 650;
+      const minY = -outerPad - 850;
+      const totalW = sol.fundL + 2 * outerPad + 1650;
+      const totalH = sol.fundB + 2 * outerPad + 1450;
+
+      svg.setAttribute('viewBox', `${minX} ${minY} ${totalW} ${totalH}`);
+
+      // Вспомогательная функция создания SVG-элемента
+      const el = (tag, attrs = {}, textContent = null) => {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, v);
+        }
+        if (textContent !== null) node.textContent = textContent;
+        return node;
+      };
+
+      svg.innerHTML = '';
+
+      // Корневая группа для панорамирования и зума
+      const viewportGroup = el('g', {
+        id: 'cad-viewport-group',
+        transform: `translate(${state.panX}, ${state.panY}) scale(${state.zoom})`
+      });
+
+      // Функция отрисовки размерной линии AutoCAD с засечками 45°
+      function drawDimension({ x1, y1, x2, y2, offset, text, color = '#1d4ed8', isVertical = false }) {
+        const g = el('g', { class: 'cad-dim' });
+        const tickSize = 45;
+
+        if (!isVertical) {
+          // Горизонтальный размер (offset < 0 — вверх, offset > 0 — вниз)
+          const dimY = y1 + offset;
+          const extDir = offset < 0 ? -1 : 1;
+
+          // Выносные линии
+          g.appendChild(el('line', {
+            x1, y1: y1 + extDir * 25,
+            x2: x1, y2: dimY + extDir * 55,
+            stroke: color, 'stroke-width': 5
+          }));
+          g.appendChild(el('line', {
+            x1: x2, y1: y2 + extDir * 25,
+            x2: x2, y2: dimY + extDir * 55,
+            stroke: color, 'stroke-width': 5
+          }));
+          // Размерная линия
+          g.appendChild(el('line', {
+            x1: x1 - 45, y1: dimY,
+            x2: x2 + 45, y2: dimY,
+            stroke: color, 'stroke-width': 6
+          }));
+          // Засечки 45°
+          g.appendChild(el('line', {
+            x1: x1 - tickSize, y1: dimY + tickSize,
+            x2: x1 + tickSize, y2: dimY - tickSize,
+            stroke: color, 'stroke-width': 11
+          }));
+          g.appendChild(el('line', {
+            x1: x2 - tickSize, y1: dimY + tickSize,
+            x2: x2 + tickSize, y2: dimY - tickSize,
+            stroke: color, 'stroke-width': 11
+          }));
+          // Подпись размера
+          const midX = (x1 + x2) / 2;
+          const textY = offset < 0 ? dimY - 35 : dimY + 115;
+          const txt = el('text', {
+            x: midX,
+            y: textY,
+            fill: color,
+            'font-size': '115',
+            'font-family': 'JetBrains Mono, monospace',
+            'font-style': 'italic',
+            'font-weight': '600',
+            'text-anchor': 'middle'
+          }, text);
+          g.appendChild(txt);
+        } else {
+          // Вертикальный размер (offset > 0 — вправо, offset < 0 — влево)
+          const dimX = x1 + offset;
+          const extDir = offset > 0 ? 1 : -1;
+
+          g.appendChild(el('line', {
+            x1: x1 + extDir * 25, y1,
+            x2: dimX + extDir * 55, y2: y1,
+            stroke: color, 'stroke-width': 5
+          }));
+          g.appendChild(el('line', {
+            x1: x2 + extDir * 25, y1: y2,
+            x2: dimX + extDir * 55, y2: y2,
+            stroke: color, 'stroke-width': 5
+          }));
+          g.appendChild(el('line', {
+            x1: dimX, y1: y1 - 45,
+            x2: dimX, y2: y2 + 45,
+            stroke: color, 'stroke-width': 6
+          }));
+          g.appendChild(el('line', {
+            x1: dimX - tickSize, y1: y1 + tickSize,
+            x2: dimX + tickSize, y2: y1 - tickSize,
+            stroke: color, 'stroke-width': 11
+          }));
+          g.appendChild(el('line', {
+            x1: dimX - tickSize, y1: y2 + tickSize,
+            x2: dimX + tickSize, y2: y2 - tickSize,
+            stroke: color, 'stroke-width': 11
+          }));
+
+          const midY = (y1 + y2) / 2;
+          const textX = offset > 0 ? dimX + 95 : dimX - 45;
+          const txt = el('text', {
+            x: textX,
+            y: midY,
+            fill: color,
+            'font-size': '115',
+            'font-family': 'JetBrains Mono, monospace',
+            'font-style': 'italic',
+            'font-weight': '600',
+            'text-anchor': 'middle',
+            transform: `rotate(-90, ${textX}, ${midY})`
+          }, text);
+          g.appendChild(txt);
+        }
+
+        return g;
+      }
+
+      // ---------------------------------------------------------
+      // СЛОЙ 1: КОНТУР ЗАЗЕМЛЕНИЯ (если включён)
+      // ---------------------------------------------------------
+      if (state.showGrounding) {
+        const gx = -GROUND_OFFSET;
+        const gy = -GROUND_OFFSET;
+        const gw = sol.groundL;
+        const gh = sol.groundB;
+
+        const gLayer = el('g', { id: 'layer-grounding' });
+
+        // Синий контур полосы заземления
+        gLayer.appendChild(el('rect', {
+          x: gx, y: gy, width: gw, height: gh,
+          fill: 'none',
+          stroke: '#1d4ed8',
+          'stroke-width': 12
+        }));
+
+        // Вертикальные электроды (уголок 50x50x5) в углах и по центрам сторон
+        const angleArm = 160;
+        const angleThick = 24;
+        const drawCornerAngle = (cx, cy, dx, dy) => {
+          const pathData = `M ${cx} ${cy} L ${cx + dx * angleArm} ${cy} L ${cx + dx * angleArm} ${cy + dy * angleThick} L ${cx + dx * angleThick} ${cy + dy * angleThick} L ${cx + dx * angleThick} ${cy + dy * angleArm} L ${cx} ${cy + dy * angleArm} Z`;
+          gLayer.appendChild(el('path', {
+            d: pathData,
+            fill: '#d97706',
+            stroke: '#78350f',
+            'stroke-width': 5
+          }));
+        };
+
+        // 4 угла
+        drawCornerAngle(gx, gy, 1, 1);
+        drawCornerAngle(gx + gw, gy, -1, 1);
+        drawCornerAngle(gx, gy + gh, 1, -1);
+        drawCornerAngle(gx + gw, gy + gh, -1, -1);
+
+        // Промежуточные вертикальные электроды по центрам сторон
+        drawCornerAngle(gx + gw / 2, gy, 1, 1);
+        drawCornerAngle(gx + gw / 2, gy + gh, 1, -1);
+        drawCornerAngle(gx, gy + gh / 2, 1, -1);
+        drawCornerAngle(gx + gw, gy + gh / 2, -1, -1);
+
+        // Заземляющие проводники от рамы КТП к контуру (синие линии с точкой сварки)
+        const leftConnY = sol.ktpY + sol.ktpB * 0.72;
+        gLayer.appendChild(el('line', {
+          x1: gx, y1: leftConnY,
+          x2: sol.ktpX, y2: leftConnY,
+          stroke: '#1d4ed8', 'stroke-width': 10
+        }));
+        gLayer.appendChild(el('circle', {
+          cx: gx, cy: leftConnY, r: 28, fill: '#1d4ed8'
+        }));
+
+        const rightConnY = sol.ktpY + sol.ktpB * 0.25;
+        gLayer.appendChild(el('line', {
+          x1: sol.ktpX + sol.ktpL, y1: rightConnY,
+          x2: gx + gw, y2: rightConnY,
+          stroke: '#1d4ed8', 'stroke-width': 10
+        }));
+        gLayer.appendChild(el('circle', {
+          cx: gx + gw, cy: rightConnY, r: 28, fill: '#1d4ed8'
+        }));
+
+        // Размер привязки 1000 мм слева и снизу
+        gLayer.appendChild(drawDimension({
+          x1: gx, y1: 0,
+          x2: 0, y2: 0,
+          offset: -180,
+          text: '1000мм',
+          color: '#0f172a',
+          isVertical: false
+        }));
+
+        gLayer.appendChild(drawDimension({
+          x1: sol.fundL * 0.78, y1: sol.fundB,
+          x2: sol.fundL * 0.78, y2: gy + gh,
+          offset: 0,
+          text: '1000мм',
+          color: '#0f172a',
+          isVertical: true
+        }));
+
+        // Габаритные размеры контура заземления (снизу и справа)
+        gLayer.appendChild(drawDimension({
+          x1: gx, y1: gy + gh,
+          x2: gx + gw, y2: gy + gh,
+          offset: 260,
+          text: `${sol.groundL}мм`,
+          color: '#0f172a',
+          isVertical: false
+        }));
+
+        gLayer.appendChild(drawDimension({
+          x1: gx + gw, y1: gy,
+          x2: gx + gw, y2: gy + gh,
+          offset: 680,
+          text: `${sol.groundB}мм`,
+          color: '#1d4ed8',
+          isVertical: true
+        }));
+
+        viewportGroup.appendChild(gLayer);
+      }
+
+      // ---------------------------------------------------------
+      // СЛОЙ 2: БЛОКИ ФБС (пурпурные контуры с торцевыми пазами)
+      // ---------------------------------------------------------
+      const blocksLayer = el('g', { id: 'layer-fbs-blocks' });
+
+      sol.placedBlocks.forEach(blk => {
+        const bg = el('g');
+
+        // Основной прямоугольник блока
+        bg.appendChild(el('rect', {
+          x: blk.x,
+          y: blk.y,
+          width: blk.w,
+          height: blk.h,
+          fill: '#fdf4ff',
+          'fill-opacity': '0.55',
+          stroke: '#d946ef',
+          'stroke-width': 10
+        }));
+
+        // Торцевые монтажные пазы (шпонки) по ГОСТ 13579-78
+        const notchDepth = 45;
+        const notchSpan = 140;
+
+        if (blk.orientation === 'horizontal') {
+          const midY = blk.y + blk.h / 2;
+          // Левый торец
+          bg.appendChild(el('polygon', {
+            points: `${blk.x},${midY - notchSpan / 2} ${blk.x + notchDepth},${midY - notchSpan / 3} ${blk.x + notchDepth},${midY + notchSpan / 3} ${blk.x},${midY + notchSpan / 2}`,
+            fill: '#ffffff',
+            stroke: '#d946ef',
+            'stroke-width': 7
+          }));
+          // Правый торец
+          bg.appendChild(el('polygon', {
+            points: `${blk.x + blk.w},${midY - notchSpan / 2} ${blk.x + blk.w - notchDepth},${midY - notchSpan / 3} ${blk.x + blk.w - notchDepth},${midY + notchSpan / 3} ${blk.x + blk.w},${midY + notchSpan / 2}`,
+            fill: '#ffffff',
+            stroke: '#d946ef',
+            'stroke-width': 7
+          }));
+
+          // Подпись длины блока внутри (2380 / 1180 / 880)
+          bg.appendChild(el('text', {
+            x: blk.x + blk.w / 2,
+            y: blk.y + blk.h / 2 + 32,
+            fill: '#c026d3',
+            'font-size': '95',
+            'font-family': 'JetBrains Mono, monospace',
+            'font-style': 'italic',
+            'font-weight': '600',
+            'text-anchor': 'middle'
+          }, `${blk.length}`));
+        } else {
+          const midX = blk.x + blk.w / 2;
+          // Верхний торец
+          bg.appendChild(el('polygon', {
+            points: `${midX - notchSpan / 2},${blk.y} ${midX - notchSpan / 3},${blk.y + notchDepth} ${midX + notchSpan / 3},${blk.y + notchDepth} ${midX + notchSpan / 2},${blk.y}`,
+            fill: '#ffffff',
+            stroke: '#d946ef',
+            'stroke-width': 7
+          }));
+          // Нижний торец
+          bg.appendChild(el('polygon', {
+            points: `${midX - notchSpan / 2},${blk.y + blk.h} ${midX - notchSpan / 3},${blk.y + blk.h - notchDepth} ${midX + notchSpan / 3},${blk.y + blk.h - notchDepth} ${midX + notchSpan / 2},${blk.y + blk.h}`,
+            fill: '#ffffff',
+            stroke: '#d946ef',
+            'stroke-width': 7
+          }));
+
+          // Подпись длины блока внутри
+          const tx = blk.x + blk.w / 2 + 30;
+          const ty = blk.y + blk.h / 2;
+          bg.appendChild(el('text', {
+            x: tx,
+            y: ty,
+            fill: '#c026d3',
+            'font-size': '95',
+            'font-family': 'JetBrains Mono, monospace',
+            'font-style': 'italic',
+            'font-weight': '600',
+            'text-anchor': 'middle',
+            transform: `rotate(-90, ${tx}, ${ty})`
+          }, `${blk.length}`));
+        }
+
+        blocksLayer.appendChild(bg);
+      });
+
+      viewportGroup.appendChild(blocksLayer);
+
+      // ---------------------------------------------------------
+      // СЛОЙ 3: НАРУЖНЫЙ КОНТУР ФУНДАМЕНТА (чёрно-синяя обводка с угловыми накладками)
+      // ---------------------------------------------------------
+      const fundOutlineLayer = el('g', { id: 'layer-fund-outline' });
+
+      fundOutlineLayer.appendChild(el('rect', {
+        x: 0, y: 0, width: sol.fundL, height: sol.fundB,
+        fill: 'none',
+        stroke: '#0f172a',
+        'stroke-width': 16
+      }));
+
+      // Угловые металлические накладки / фиксаторы в 4 углах фундамента (как на образце)
+      const capLen = 130;
+      const capW = 36;
+      const drawCornerCap = (cx, cy, dx, dy) => {
+        const d = `M ${cx} ${cy} L ${cx + dx * capLen} ${cy} L ${cx + dx * capLen} ${cy + dy * capW} L ${cx + dx * capW} ${cy + dy * capW} L ${cx + dx * capW} ${cy + dy * capLen} L ${cx} ${cy + dy * capLen} Z`;
+        fundOutlineLayer.appendChild(el('path', { d, fill: '#0f172a' }));
+      };
+      drawCornerCap(0, 0, 1, 1);
+      drawCornerCap(sol.fundL, 0, -1, 1);
+      drawCornerCap(0, sol.fundB, 1, -1);
+      drawCornerCap(sol.fundL, sol.fundB, -1, -1);
+
+      viewportGroup.appendChild(fundOutlineLayer);
+
+      // ---------------------------------------------------------
+      // СЛОЙ 4: РАМА / КОРПУС КТП (толстая красная линия)
+      // ---------------------------------------------------------
+      const ktpLayer = el('g', { id: 'layer-ktp-frame' });
+
+      ktpLayer.appendChild(el('rect', {
+        x: sol.ktpX,
+        y: sol.ktpY,
+        width: sol.ktpL,
+        height: sol.ktpB,
+        fill: 'none',
+        stroke: '#dc2626',
+        'stroke-width': 32
+      }));
+
+      viewportGroup.appendChild(ktpLayer);
+
+      // ---------------------------------------------------------
+      // СЛОЙ 5: ГАБАРИТНЫЕ РАЗМЕРЫ КТП И ФУНДАМЕНТА
+      // ---------------------------------------------------------
+      const dimLayer = el('g', { id: 'layer-dimensions' });
+
+      const topBaseY = state.showGrounding ? -GROUND_OFFSET : 0;
+      const rightBaseX = state.showGrounding ? sol.fundL + GROUND_OFFSET : sol.fundL;
+
+      // Красный размер длины КТП (ближний сверху)
+      dimLayer.appendChild(drawDimension({
+        x1: sol.ktpX, y1: sol.ktpY,
+        x2: sol.ktpX + sol.ktpL, y2: sol.ktpY,
+        offset: topBaseY - sol.ktpY - 190,
+        text: `${sol.ktpL}мм`,
+        color: '#dc2626',
+        isVertical: false
+      }));
+
+      // Синий размер длины фундамента (дальний сверху)
+      dimLayer.appendChild(drawDimension({
+        x1: 0, y1: 0,
+        x2: sol.fundL, y2: 0,
+        offset: topBaseY - 410,
+        text: `${sol.fundL}мм`,
+        color: '#1d4ed8',
+        isVertical: false
+      }));
+
+      // Красный размер ширины КТП (ближний справа)
+      dimLayer.appendChild(drawDimension({
+        x1: sol.ktpX + sol.ktpL, y1: sol.ktpY,
+        x2: sol.ktpX + sol.ktpL, y2: sol.ktpY + sol.ktpB,
+        offset: rightBaseX - (sol.ktpX + sol.ktpL) + 210,
+        text: `${sol.ktpB}мм`,
+        color: '#dc2626',
+        isVertical: true
+      }));
+
+      // Синий размер ширины фундамента (средний справа)
+      dimLayer.appendChild(drawDimension({
+        x1: sol.fundL, y1: 0,
+        x2: sol.fundL, y2: sol.fundB,
+        offset: rightBaseX - sol.fundL + 440,
+        text: `${sol.fundB}мм`,
+        color: '#1d4ed8',
+        isVertical: true
+      }));
+
+      viewportGroup.appendChild(dimLayer);
+      svg.appendChild(viewportGroup);
+    }
+
+    /**
+     * Генерация текстового файла DXF (AutoCAD R12 / AC1009) со слоями
+     */
+    function generateDXFContent(sol) {
+      const lines = [];
+      const add = (code, val) => {
+        lines.push(String(code).trim());
+        lines.push(String(val).trim());
+      };
+
+      // Заголовок DXF R12 (максимальная совместимость со всеми версиями AutoCAD, nanoCAD, КОМПАС-3D)
+      add(0, 'SECTION');
+      add(2, 'HEADER');
+      add(9, '$ACADVER');
+      add(1, 'AC1009');
+      add(9, '$INSUNITS');
+      add(70, 4); // 4 = Миллиметры
+      add(0, 'ENDSEC');
+
+      // Таблица слоёв
+      add(0, 'SECTION');
+      add(2, 'TABLES');
+      add(0, 'TABLE');
+      add(2, 'LAYER');
+      add(70, 5);
+
+      const layers = [
+        { name: 'FUND_FBS', color: 6 },      // Magenta (пурпурный)
+        { name: 'FUND_OUTLINE', color: 7 },  // White/Black (контур фундамента)
+        { name: 'KTP_FRAME', color: 1 },     // Red (рама КТП)
+        { name: 'GROUNDING', color: 5 },     // Blue (контур заземления)
+        { name: 'DIMENSIONS', color: 3 }     // Green/Text (тексты и размеры)
+      ];
+
+      layers.forEach(l => {
+        add(0, 'LAYER');
+        add(2, l.name);
+        add(70, 0);
+        add(62, l.color);
+        add(6, 'CONTINUOUS');
+      });
+
+      add(0, 'ENDTAB');
+      add(0, 'ENDSEC');
+
+      // Секция геометрических примитивов
+      // В CAD ось Y направлена вверх, поэтому инвертируем Y относительно SVG: cadY = -svgY
+      add(0, 'SECTION');
+      add(2, 'ENTITIES');
+
+      const drawDxfRect = (x, y, w, h, layer) => {
+        const y1 = -y;
+        const y2 = -(y + h);
+        const pts = [
+          [x, y1],
+          [x + w, y1],
+          [x + w, y2],
+          [x, y2],
+          [x, y1]
+        ];
+        for (let i = 0; i < 4; i++) {
+          add(0, 'LINE');
+          add(8, layer);
+          add(10, pts[i][0].toFixed(2));
+          add(20, pts[i][1].toFixed(2));
+          add(30, '0.0');
+          add(11, pts[i + 1][0].toFixed(2));
+          add(21, pts[i + 1][1].toFixed(2));
+          add(31, '0.0');
+        }
+      };
+
+      const drawDxfText = (x, y, height, text, layer, rotation = 0) => {
+        add(0, 'TEXT');
+        add(8, layer);
+        add(10, x.toFixed(2));
+        add(20, (-y).toFixed(2));
+        add(30, '0.0');
+        add(40, height.toFixed(2));
+        add(50, rotation.toFixed(1));
+        add(1, text);
+      };
+
+      // 1. Блоки ФБС
+      sol.placedBlocks.forEach(blk => {
+        drawDxfRect(blk.x, blk.y, blk.w, blk.h, 'FUND_FBS');
+        const rot = blk.orientation === 'vertical' ? 90 : 0;
+        drawDxfText(blk.x + blk.w / 2 - 40, blk.y + blk.h / 2 + 20, 80, `${blk.length}`, 'FUND_FBS', rot);
+      });
+
+      // 2. Наружный контур фундамента
+      drawDxfRect(0, 0, sol.fundL, sol.fundB, 'FUND_OUTLINE');
+
+      // 3. Рама КТП
+      drawDxfRect(sol.ktpX, sol.ktpY, sol.ktpL, sol.ktpB, 'KTP_FRAME');
+
+      // 4. Контур заземления
+      if (state.showGrounding) {
+        drawDxfRect(-GROUND_OFFSET, -GROUND_OFFSET, sol.groundL, sol.groundB, 'GROUNDING');
+      }
+
+      // 5. Подписи основных габаритов
+      drawDxfText(sol.ktpX + sol.ktpL / 2 - 200, sol.ktpY - 120, 100, `KTP: ${sol.ktpL}x${sol.ktpB} mm`, 'DIMENSIONS', 0);
+      drawDxfText(sol.fundL / 2 - 250, -280, 110, `FUND FBS: ${sol.fundL}x${sol.fundB} mm`, 'DIMENSIONS', 0);
+      if (state.showGrounding) {
+        drawDxfText(sol.fundL / 2 - 300, sol.fundB + GROUND_OFFSET + 200, 110, `GROUNDING: ${sol.groundL}x${sol.groundB} mm`, 'DIMENSIONS', 0);
+      }
+
+      add(0, 'ENDSEC');
+      add(0, 'EOF');
+
+      return lines.join('\r\n');
+    }
+
+    /**
+     * Пересчёт и полная перерисовка при изменении входных параметров
+     */
+    function recalculateAndRender() {
+      const rawL = parseFloat(document.getElementById('input-length').value);
+      const rawB = parseFloat(document.getElementById('input-width').value);
+
+      if (isNaN(rawL) || isNaN(rawB) || rawL <= 0 || rawB <= 0) {
+        return;
+      }
+
+      const lMm = state.unit === 'm' ? Math.round(rawL * 1000) : Math.round(rawL);
+      const bMm = state.unit === 'm' ? Math.round(rawB * 1000) : Math.round(rawB);
+
+      state.ktpLengthMm = lMm;
+      state.ktpWidthMm = bMm;
+
+      const sol = calculateFoundation(lMm, bMm);
+      state.currentSolution = sol;
+
+      updateStatsAndTable(sol);
+      renderCADDrawing(sol);
+    }
+
+    /**
+     * Инициализация обработчиков событий
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+      const inputL = document.getElementById('input-length');
+      const inputB = document.getElementById('input-width');
+      const btnUnitMm = document.getElementById('unit-mm');
+      const btnUnitM = document.getElementById('unit-m');
+      const toggleGrounding = document.getElementById('toggle-grounding');
+
+      // Ввод габаритов
+      inputL.addEventListener('input', recalculateAndRender);
+      inputB.addEventListener('input', recalculateAndRender);
+
+      // Переключение единиц измерения мм / м
+      function setUnit(newUnit) {
+        if (state.unit === newUnit) return;
+        state.unit = newUnit;
+
+        if (newUnit === 'm') {
+          btnUnitM.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-xs transition cursor-pointer';
+          btnUnitMm.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+          inputL.step = '0.05';
+          inputB.step = '0.05';
+          inputL.min = '0.5';
+          inputB.min = '0.5';
+          inputL.value = (state.ktpLengthMm / 1000).toFixed(2);
+          inputB.value = (state.ktpWidthMm / 1000).toFixed(2);
+          document.getElementById('label-unit-l').textContent = 'м';
+          document.getElementById('label-unit-b').textContent = 'м';
+        } else {
+          btnUnitMm.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-xs transition cursor-pointer';
+          btnUnitM.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+          inputL.step = '10';
+          inputB.step = '10';
+          inputL.min = '500';
+          inputB.min = '500';
+          inputL.value = state.ktpLengthMm;
+          inputB.value = state.ktpWidthMm;
+          document.getElementById('label-unit-l').textContent = 'мм';
+          document.getElementById('label-unit-b').textContent = 'мм';
+        }
+        recalculateAndRender();
+      }
+
+      btnUnitMm.addEventListener('click', () => setUnit('mm'));
+      btnUnitM.addEventListener('click', () => setUnit('m'));
+
+      // Быстрые пресеты размеров КТП
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const l = parseInt(btn.dataset.l, 10);
+          const b = parseInt(btn.dataset.b, 10);
+          state.ktpLengthMm = l;
+          state.ktpWidthMm = b;
+
+          if (state.unit === 'm') {
+            inputL.value = (l / 1000).toFixed(2);
+            inputB.value = (b / 1000).toFixed(2);
+          } else {
+            inputL.value = l;
+            inputB.value = b;
+          }
+
+          // Подсветка активного пресета
+          document.querySelectorAll('.preset-btn').forEach(p => {
+            p.className = 'preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition cursor-pointer';
+          });
+          btn.className = 'preset-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition cursor-pointer';
+
+          recalculateAndRender();
+        });
+      });
+
+      // Переключатель контура заземления
+      toggleGrounding.addEventListener('change', (e) => {
+        state.showGrounding = e.target.checked;
+        recalculateAndRender();
+      });
+
+      // Управление масштабом и панорамированием SVG
+      const viewport = document.getElementById('canvas-viewport');
+      const updateTransform = () => {
+        const grp = document.getElementById('cad-viewport-group');
+        if (grp) {
+          grp.setAttribute('transform', `translate(${state.panX}, ${state.panY}) scale(${state.zoom})`);
+        }
+        document.getElementById('zoom-level').textContent = `${Math.round(state.zoom * 100)}%`;
+      };
+
+      document.getElementById('zoom-in').addEventListener('click', () => {
+        state.zoom = Math.min(4, +(state.zoom + 0.2).toFixed(2));
+        updateTransform();
+      });
+
+      document.getElementById('zoom-out').addEventListener('click', () => {
+        state.zoom = Math.max(0.4, +(state.zoom - 0.2).toFixed(2));
+        updateTransform();
+      });
+
+      document.getElementById('zoom-reset').addEventListener('click', () => {
+        state.zoom = 1;
+        state.panX = 0;
+        state.panY = 0;
+        updateTransform();
+      });
+
+      viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.15 : -0.15;
+        state.zoom = Math.min(4, Math.max(0.4, +(state.zoom + delta).toFixed(2)));
+        updateTransform();
+      }, { passive: false });
+
+      viewport.addEventListener('mousedown', (e) => {
+        state.isDragging = true;
+        state.dragStartX = e.clientX;
+        state.dragStartY = e.clientY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!state.isDragging) return;
+        const dx = (e.clientX - state.dragStartX) * 8;
+        const dy = (e.clientY - state.dragStartY) * 8;
+        state.dragStartX = e.clientX;
+        state.dragStartY = e.clientY;
+        state.panX += dx;
+        state.panY += dy;
+        updateTransform();
+      });
+
+      window.addEventListener('mouseup', () => {
+        state.isDragging = false;
+      });
+
+      // Кнопка экспорта в DXF (AutoCAD)
+      document.getElementById('btn-export-dxf').addEventListener('click', () => {
+        if (!state.currentSolution) return;
+        const dxfText = generateDXFContent(state.currentSolution);
+        const blob = new Blob([dxfText], { type: 'application/dxf' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Fundament_FBS_KTP_${state.ktpLengthMm}x${state.ktpWidthMm}.dxf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Файл DXF (AutoCAD R12) успешно сохранён');
+      });
+
+      // Кнопка экспорта в SVG
+      document.getElementById('btn-export-svg').addEventListener('click', () => {
+        const svgEl = document.getElementById('cad-svg');
+        const serializer = new XMLSerializer();
+        const source = serializer.serializeToString(svgEl);
+        const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Plan_FBS_KTP_${state.ktpLengthMm}x${state.ktpWidthMm}.svg`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Векторный чертёж SVG сохранён');
+      });
+
+      // Кнопка копирования таблицы спецификации для Excel
+      document.getElementById('btn-copy-table').addEventListener('click', () => {
+        if (!state.currentSolution) return;
+        const sol = state.currentSolution;
+        const rows = [
+          ['Поз.', 'Обозначение', 'Наименование и марка', 'Габариты (ДхШхВ), мм', 'Кол-во, шт.', 'Масса ед., т', 'Масса всего, т']
+        ];
+
+        sol.specList.forEach((item, idx) => {
+          rows.push([
+            idx + 1,
+            item.gost,
+            item.fullName,
+            `${item.length}x${item.width}x${item.height}`,
+            item.count,
+            item.weight.toFixed(2).replace('.', ','),
+            item.totalWeight.toFixed(2).replace('.', ',')
+          ]);
+        });
+
+        rows.push([
+          '',
+          '',
+          `Итого (объём бетона: ${sol.totalVolume.toFixed(2).replace('.', ',')} м³)`,
+          '',
+          sol.totalBlocks,
+          '',
+          sol.totalWeight.toFixed(2).replace('.', ',')
+        ]);
+
+        const tsv = rows.map(r => r.join('\t')).join('\n');
+        const tempArea = document.createElement('textarea');
+        tempArea.value = tsv;
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempArea);
+
+        showToast('Спецификация скопирована (вставьте в Excel через Ctrl+V)');
+      });
+
+      // Первичный расчёт при загрузке
+      recalculateAndRender();
+    });
+  </script>
+</body>
+</html>

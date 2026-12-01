@@ -1317,13 +1317,14 @@
       // Текст AutoCAD высотой 2.5 шрифтом ISOCPEUR курсив через неинтерактивную команду _-MTEXT
       const addAcadText = (x, y, rotDeg, str, align = '_MC', boxWidthMm = 500) => {
         const halfBox = 250; // рамка привязки 5 мм в масштабе 1:50
+        const halfW = boxWidthMm / 2;
         const formatted = `{\\fISOCPEUR|i1;${str}}`;
         if (align === '_L' || align === '_ML') {
           // Стандартный коэффициент ширины символа (1) без сжатия/растяжения
           cmds.push(`_-MTEXT ${toX(x)},${toY(y - halfBox)} _H 2.5 _J _ML _R ${rotDeg} ${toX(x + boxWidthMm)},${toY(y + halfBox)} ${formatted}`);
         } else {
-          const x1 = toX(x - halfBox), y1 = toY(y - halfBox);
-          const x2 = toX(x + halfBox), y2 = toY(y + halfBox);
+          const x1 = toX(x - halfW), y1 = toY(y - halfBox);
+          const x2 = toX(x + halfW), y2 = toY(y + halfBox);
           cmds.push(`_-MTEXT ${x1},${y1} _H 2.5 _J _MC _R ${rotDeg} ${x2},${y2} ${formatted}`);
         }
         cmds.push('');
@@ -1509,8 +1510,8 @@
             const cw = colWidths[cIdx];
             if (cIdx === 1) {
               if (rIdx === 0) {
-                // Заголовок столбца "Наименование и марка" по центру ячейки
-                addAcadText(cellX + cw / 2, rMidY, 0, String(cellVal), '_MC');
+                // Заголовок столбца "Наименование и марка" по центру ячейки с пользовательской шириной рамки 50 (2500 мм в 1:50)
+                addAcadText(cellX + cw / 2, rMidY, 0, String(cellVal), '_MC', 2500);
               } else {
                 // Строки наименований с нормальным интервалом и выравниванием по левому краю с отступом
                 addAcadText(cellX + 120, rMidY, 0, String(cellVal), '_ML', cw - 200);

@@ -411,7 +411,7 @@
             <thead>
               <tr class="app-card-header text-main font-bold">
                 <th class="py-2.5 px-2.5 w-11 text-center border-r border-divider">Поз.</th>
-                <th class="py-2.5 px-3 border-r border-divider">Наименование и марка</th>
+                <th class="py-2.5 px-3 text-left border-r border-divider">Наименование и марка</th>
                 <th class="py-2.5 px-2.5 w-20 text-center border-r border-divider">Кол-во</th>
                 <th class="py-2.5 px-2.5 w-16 text-center">Ед. изм.</th>
               </tr>
@@ -447,7 +447,7 @@
             <thead>
               <tr class="app-card-header text-main font-bold">
                 <th class="py-2.5 px-2.5 w-11 text-center border-r border-divider">Поз.</th>
-                <th class="py-2.5 px-3 border-r border-divider">Наименование и марка</th>
+                <th class="py-2.5 px-3 text-left border-r border-divider">Наименование и марка</th>
                 <th class="py-2.5 px-2.5 w-20 text-center border-r border-divider">Кол-во</th>
                 <th class="py-2.5 px-2.5 w-16 text-center">Ед. изм.</th>
               </tr>
@@ -794,6 +794,17 @@
 
       const summaryText = blockSpecList.map(b => `${b.count}×${b.code.replace('ФБС ', '').replace('.4.6-т', '')}`).join(' + ');
 
+      // Сквозная нумерация позиций: Таблица 1 -> затем продолжение в Таблице 2 (Контур заземления)
+      const blockPosMap = {};
+      let nextPos = 1;
+      blockSpecList.forEach(item => {
+        blockPosMap[item.id] = nextPos++;
+      });
+      const cornerAnglePos = nextPos++;
+      // Пропускаем позиции верхней обвязки и нижней полосы обвязки
+      nextPos += (strappingSpecList.length - 1);
+      const groundStartPos = nextPos;
+
       return {
         schemeType,
         schemeLabel: schemeType === 'windmill' ? 'Перевязка «мельницей»' : 'Симметричная перевязка',
@@ -811,6 +822,9 @@
         blockSpecList,
         strappingSpecList,
         groundingSpecList,
+        blockPosMap,
+        cornerAnglePos,
+        groundStartPos,
         totalBlocks,
         totalVolumeM3,
         totalWeightTons,
@@ -820,194 +834,197 @@
     }
 
     /**
-     * Генерация списка технически допустимых вариантов раскладки блоков
+     * Подбор непересекающихся координат выносок для каждого элемента чертежа
+     */
+    function computeNonOverlappingCallouts(sol, showGrounding) {
+      const fbsCallouts = [];
+      const usedPts = [];
+
+      // Разводим выноски блоков ФБС по разным зонам (верх-лево, низ-лево, левая сторона), чтобы линии не пересекались
+      const zoneSlots = [
+        {
+          pickBlock: (blocks) => blocks.find(b => b.y === 0 && b.x === 0) || blocks[0],
+          getCoords: (b) => ({
+            px: b.x + Math.min(b.w * 0.28, 220),
+            py: b.y + b.h * 0.35,
+            elbowX: -240,
+            elbowY: -220,
+            dir: -1
+          })
+        },
+        {
+          pickBlock: (blocks) => blocks.find(b => b.y > 0 && b.x < sol.fundL / 2) || blocks[blocks.length - 1],
+          getCoords: (b) => ({
+            px: b.x + Math.min(b.w * 0.28, 220),
+            py: b.y + b.h * 0.65,
+            elbowX: -240,
+            elbowY: sol.fundB + 220,
+            dir: -1
+          })
+        },
+        {
+          pickBlock: (blocks) => blocks.find(b => b.x === 0 && b.y > 0) || blocks[Math.floor(blocks.length / 2)],
+          getCoords: (b) => ({
+            px: b.x + b.w * 0.45,
+            py: b.y + b.h * 0.5,
+            elbowX: -320,
+            elbowY: sol.fundB * 0.52,
+            dir: -1
+          })
+        }
+      ];
+
+      sol.blockSpecList.forEach((item, idx) => {
+        const matchingBlocks = sol.placedBlocks.filter(b => b.id === item.id);
+        if (matchingBlocks.length === 0) return;
+
+        // Выбираем блок, отличный от уже использованных, если возможно
+        let candidate = matchingBlocks.find(mb => !usedPts.some(u => u.x === mb.x && u.y === mb.y)) || matchingBlocks[0];
+        const slot = zoneSlots[idx % zoneSlots.length];
+        const preferred = slot.pickBlock(matchingBlocks);
+        if (preferred && !usedPts.some(u => u.x === preferred.x && u.y === preferred.y)) {
+          candidate = preferred;
+        }
+        usedPts.push({ x: candidate.x, y: candidate.y });
+
+        const c = slot.getCoords(candidate);
+        fbsCallouts.push({
+          ...c,
+          label: `${sol.blockPosMap[item.id]}`
+        });
+      });
+
+      // Выноска на угловую накладку обвязки (правый нижний угол фундамента -> вправо-вниз)
+      const angleCallout = {
+        px: sol.fundL - 60,
+        py: sol.fundB - 18,
+        elbowX: sol.fundL + 230,
+        elbowY: sol.fundB + 220,
+        dir: 1,
+        label: `${sol.cornerAnglePos}`
+      };
+
+      // Выноски для контура заземления (разнесены в разные свободные углы контура)
+      const groundCallouts = [];
+      if (showGrounding) {
+        const gx = -GROUND_OFFSET;
+        const gy = -GROUND_OFFSET;
+        const gw = sol.groundL;
+        const gh = sol.groundB;
+
+        // Вертикальный электрод (верхний правый угол контура ЗУ -> вправо-вверх, не пересекает верхние размеры)
+        groundCallouts.push({
+          px: gx + gw - 70,
+          py: gy + 18,
+          elbowX: gx + gw + 180,
+          elbowY: gy - 180,
+          dir: 1,
+          label: `${sol.groundStartPos}`
+        });
+
+        // Горизонтальная полоса контура ЗУ (нижний левый угол контура ЗУ -> влево-вниз)
+        groundCallouts.push({
+          px: gx + 280,
+          py: gy + gh,
+          elbowX: gx - 160,
+          elbowY: gy + gh + 220,
+          dir: -1,
+          label: `${sol.groundStartPos + 1}`
+        });
+      }
+
+      return { fbsCallouts, angleCallout, groundCallouts };
+    }
+
+    /**
+     * Генерация всех допустимых вариантов раскладки блоков
      */
     function generateAllFoundationVariants(ktpL, ktpB, gap, leadM) {
-      const candidates = [];
-      const seenKeys = new Set();
-      const maxOverhang = 1100;
+      const minSpanL_sym = Math.max(880, ktpL - 650);
+      const maxSpanL_sym = ktpL + 600;
+      const minSpanB_sym = Math.max(880, ktpB + 120);
+      const maxSpanB_sym = ktpB + 950;
 
-      // 1. Симметричная перевязка
-      const symRowsL = getRowCombinations(Math.max(400, ktpL - 2 * BLOCK_WIDTH + 120), ktpL - 2 * BLOCK_WIDTH + maxOverhang, gap);
-      const symRowsB = getRowCombinations(ktpB + 120, ktpB + maxOverhang, gap);
+      const combosL_sym = getRowCombinations(minSpanL_sym, maxSpanL_sym, gap);
+      const combosB_sym = getRowCombinations(minSpanB_sym, maxSpanB_sym, gap);
 
-      symRowsL.forEach(rL => {
-        symRowsB.forEach(rB => {
-          const sol = buildLayoutSolution(ktpL, ktpB, gap, leadM, 'symmetric', rL, rB);
-          if (sol.marginL >= 60 && sol.marginB >= 60) {
-            const key = `sym_${sol.fundL}_${sol.fundB}_${sol.summaryText}`;
-            if (!seenKeys.has(key)) {
-              seenKeys.add(key);
-              candidates.push(sol);
-            }
-          }
-        });
-      });
+      const minSpanL_win = Math.max(880, ktpL - 280);
+      const maxSpanL_win = ktpL + 650;
+      const minSpanB_win = Math.max(880, ktpB - 280);
+      const maxSpanB_win = ktpB + 650;
 
-      // 2. Перевязка «мельницей»
-      const wmRowsL = getRowCombinations(Math.max(400, ktpL - BLOCK_WIDTH + 120), ktpL - BLOCK_WIDTH + maxOverhang, gap);
-      const wmRowsB = getRowCombinations(Math.max(400, ktpB - BLOCK_WIDTH + 120), ktpB - BLOCK_WIDTH + maxOverhang, gap);
+      const combosL_win = getRowCombinations(minSpanL_win, maxSpanL_win, gap);
+      const combosB_win = getRowCombinations(minSpanB_win, maxSpanB_win, gap);
 
-      wmRowsL.forEach(rL => {
-        wmRowsB.forEach(rB => {
+      const rawVariants = [];
+
+      combosL_win.forEach(rL => {
+        combosB_win.forEach(rB => {
           const sol = buildLayoutSolution(ktpL, ktpB, gap, leadM, 'windmill', rL, rB);
-          if (sol.marginL >= 60 && sol.marginB >= 60) {
-            const key = `wm_${sol.fundL}_${sol.fundB}_${sol.summaryText}`;
-            if (!seenKeys.has(key)) {
-              seenKeys.add(key);
-              candidates.push(sol);
-            }
+          if (sol.marginL >= 60 && sol.marginB >= 60 && sol.marginL <= 550 && sol.marginB <= 550) {
+            rawVariants.push(sol);
           }
         });
       });
 
-      // Страховочный вариант на случай нестандартных размеров
-      if (candidates.length === 0) {
-        const fallbackL = getRowCombinations(Math.max(400, ktpL - 2 * BLOCK_WIDTH), ktpL + 2400, gap)[0] || { combo: [BLOCK_TYPES[0]], span: 2380, blockCount: 1, count24: 1, count12: 0 };
-        const fallbackB = getRowCombinations(ktpB, ktpB + 2400, gap)[0] || { combo: [BLOCK_TYPES[0]], span: 2380, blockCount: 1, count24: 1, count12: 0 };
-        candidates.push(buildLayoutSolution(ktpL, ktpB, gap, leadM, 'symmetric', fallbackL, fallbackB));
-      }
-
-      candidates.sort((a, b) => a.score - b.score);
-      return candidates.slice(0, 6);
-    }
-
-    /**
-     * Отрисовка списка вариантов в левой колонке
-     */
-    function renderVariantsList() {
-      const container = document.getElementById('variants-list');
-      const badge = document.getElementById('variants-count-badge');
-      if (!container) return;
-
-      badge.textContent = `${state.variants.length} шт.`;
-      container.innerHTML = state.variants.map((v, idx) => {
-        const isActive = idx === state.selectedVariantIdx;
-        return `
-          <button type="button" data-variant-idx="${idx}" class="variant-card w-full text-left p-3 cursor-pointer ${isActive ? 'active' : ''}">
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <span class="text-xs font-extrabold text-main">
-                Вариант ${idx + 1} ${idx === 0 ? '• Оптимальный' : ''}
-              </span>
-              <span class="cad-font text-[11px] font-bold text-blue-600">
-                ${v.fundL}×${v.fundB}
-              </span>
-            </div>
-            <div class="text-[11px] font-semibold text-muted mb-1">
-              ${v.summaryText} (${v.totalBlocks} шт.)
-            </div>
-            <div class="flex items-center justify-between text-[10px] text-faint">
-              <span>${v.schemeLabel}</span>
-              <span>Отступ: ${Math.round(v.marginL)} / ${Math.round(v.marginB)} мм</span>
-            </div>
-          </button>
-        `;
-      }).join('');
-
-      container.querySelectorAll('[data-variant-idx]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const idx = parseInt(btn.getAttribute('data-variant-idx'), 10);
-          state.selectedVariantIdx = idx;
-          state.currentSolution = state.variants[idx];
-          renderVariantsList();
-          updateStatsAndTable(state.currentSolution);
-          renderCADDrawing(state.currentSolution);
+      combosL_sym.forEach(rL => {
+        combosB_sym.forEach(rB => {
+          const sol = buildLayoutSolution(ktpL, ktpB, gap, leadM, 'symmetric', rL, rB);
+          if (sol.marginL >= 60 && sol.marginB >= 60 && sol.marginL <= 550 && sol.marginB <= 550) {
+            rawVariants.push(sol);
+          }
         });
       });
+
+      rawVariants.sort((a, b) => a.score - b.score);
+
+      const uniqueVariants = [];
+      const seenKeys = new Set();
+      for (const v of rawVariants) {
+        const key = `${v.schemeType}_${v.fundL}_${v.fundB}_${v.summaryText}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          uniqueVariants.push(v);
+        }
+        if (uniqueVariants.length >= 6) break;
+      }
+
+      if (uniqueVariants.length === 0) {
+        const fallbackL = combosL_win[0] || { combo: [BLOCK_TYPES[0], BLOCK_TYPES[0]], span: 4760, blockCount: 2, count24: 2, count12: 0 };
+        const fallbackB = combosB_win[0] || { combo: [BLOCK_TYPES[0]], span: 2380, blockCount: 1, count24: 1, count12: 0 };
+        uniqueVariants.push(buildLayoutSolution(ktpL, ktpB, gap, leadM, 'windmill', fallbackL, fallbackB));
+      }
+
+      return uniqueVariants;
     }
 
     /**
-     * Обновление сводных карточек и обеих компактных таблиц спецификаций
+     * Вспомогательные функции отрисовки размерных линий SVG
      */
-    function updateStatsAndTable(sol) {
-      if (!sol) return;
-      const fmt = (n, d = 2) => n.toFixed(d).replace('.', ',');
+    function drawDimHorizontal(x1, x2, y, label, color) {
+      const tick = 36;
+      const midX = (x1 + x2) / 2;
+      return `
+        <g stroke="${color}" stroke-width="11" fill="none">
+          <line x1="${x1 - 50}" y1="${y}" x2="${x2 + 50}" y2="${y}" />
+          <line x1="${x1 - tick}" y1="${y + tick}" x2="${x1 + tick}" y2="${y - tick}" stroke-width="16" />
+          <line x1="${x2 - tick}" y1="${y + tick}" x2="${x2 + tick}" y2="${y - tick}" stroke-width="16" />
+        </g>
+        <text x="${midX}" y="${y - 42}" text-anchor="middle" fill="${color}" font-family="JetBrains Mono, monospace" font-style="italic" font-size="115" font-weight="700">${label}</text>
+      `;
+    }
 
-      const schemeBadge = document.getElementById('layout-scheme-badge');
-      if (schemeBadge) schemeBadge.textContent = sol.schemeLabel;
-
-      const statFund = document.getElementById('stat-fund-dims');
-      if (statFund) statFund.textContent = `${sol.fundL} × ${sol.fundB} мм`;
-
-      const statMargin = document.getElementById('stat-margin');
-      if (statMargin) statMargin.textContent = `${Math.round(sol.marginL)} / ${Math.round(sol.marginB)} мм`;
-
-      const statBlocks = document.getElementById('stat-total-blocks');
-      if (statBlocks) statBlocks.textContent = `${sol.totalBlocks} шт.`;
-
-      const statWeight = document.getElementById('stat-total-weight');
-      if (statWeight) statWeight.textContent = `${fmt(sol.totalWeightTons, 2)} т (${fmt(sol.totalVolumeM3, 2)} м³)`;
-
-      // Таблица 1: Фундамент и обвязка (4 колонки)
-      const tbody = document.getElementById('spec-tbody');
-      const tfoot = document.getElementById('spec-tfoot');
-      if (tbody && tfoot) {
-        let pos = 1;
-        const rowsHtml = [];
-
-        sol.blockSpecList.forEach(item => {
-          rowsHtml.push(`
-            <tr class="hover:bg-blue-600/5 transition">
-              <td class="py-2 px-2.5 text-center font-bold border-r border-divider">${pos++}</td>
-              <td class="py-2 px-3 font-semibold border-r border-divider">${item.fullName}</td>
-              <td class="py-2 px-2.5 text-center font-extrabold cad-font border-r border-divider">${item.count}</td>
-              <td class="py-2 px-2.5 text-center text-muted">шт.</td>
-            </tr>
-          `);
-        });
-
-        sol.strappingSpecList.forEach(item => {
-          rowsHtml.push(`
-            <tr class="hover:bg-blue-600/5 transition">
-              <td class="py-2 px-2.5 text-center font-bold border-r border-divider">${pos++}</td>
-              <td class="py-2 px-3 font-medium border-r border-divider">${item.name}</td>
-              <td class="py-2 px-2.5 text-center font-extrabold cad-font border-r border-divider">${fmt(item.qty, 2)}</td>
-              <td class="py-2 px-2.5 text-center text-muted">${item.unit}</td>
-            </tr>
-          `);
-        });
-
-        tbody.innerHTML = rowsHtml.join('');
-        tfoot.innerHTML = `
-          <tr>
-            <td colspan="2" class="py-2.5 px-3 text-right border-r border-divider">Всего блоков ФБС / общая масса:</td>
-            <td colspan="2" class="py-2.5 px-2.5 text-center cad-font text-blue-600">${sol.totalBlocks} шт. • ${fmt(sol.totalWeightTons, 2)} т</td>
-          </tr>
-        `;
-      }
-
-      // Таблица 2: Контур заземления (4 колонки)
-      const groundSection = document.getElementById('grounding-spec-section');
-      const groundDims = document.getElementById('ground-spec-dims');
-      const groundTbody = document.getElementById('ground-tbody');
-      const groundTfoot = document.getElementById('ground-tfoot');
-
-      if (groundSection) {
-        groundSection.style.display = state.showGrounding ? 'block' : 'none';
-      }
-      if (state.showGrounding && groundTbody && groundTfoot) {
-        if (groundDims) groundDims.textContent = `${sol.groundL} × ${sol.groundB} мм`;
-
-        let totalGroundWeightKg = 0;
-        groundTbody.innerHTML = sol.groundingSpecList.map((item, idx) => {
-          totalGroundWeightKg += item.weightKg;
-          return `
-            <tr class="hover:bg-blue-600/5 transition">
-              <td class="py-2 px-2.5 text-center font-bold border-r border-divider">${idx + 1}</td>
-              <td class="py-2 px-3 font-medium border-r border-divider">${item.name}</td>
-              <td class="py-2 px-2.5 text-center font-extrabold cad-font border-r border-divider">${fmt(item.qty, 2)}</td>
-              <td class="py-2 px-2.5 text-center text-muted">${item.unit}</td>
-            </tr>
-          `;
-        }).join('');
-
-        groundTfoot.innerHTML = `
-          <tr>
-            <td colspan="2" class="py-2.5 px-3 text-right border-r border-divider">Итого масса металла ЗУ:</td>
-            <td colspan="2" class="py-2.5 px-2.5 text-center cad-font text-blue-600">${fmt(totalGroundWeightKg, 2)} кг</td>
-          </tr>
-        `;
-      }
+    function drawDimVertical(y1, y2, x, label, color) {
+      const tick = 36;
+      const midY = (y1 + y2) / 2;
+      return `
+        <g stroke="${color}" stroke-width="11" fill="none">
+          <line x1="${x}" y1="${y1 - 50}" x2="${x}" y2="${y2 + 50}" />
+          <line x1="${x - tick}" y1="${y1 + tick}" x2="${x + tick}" y2="${y1 - tick}" stroke-width="16" />
+          <line x1="${x - tick}" y1="${y2 + tick}" x2="${x + tick}" y2="${y2 - tick}" stroke-width="16" />
+        </g>
+        <text x="${x - 45}" y="${midY}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${x - 45} ${midY})" fill="${color}" font-family="JetBrains Mono, monospace" font-style="italic" font-size="115" font-weight="700">${label}</text>
+      `;
     }
 
     /**
@@ -1028,11 +1045,11 @@
         dimFund: isDark ? '#38bdf8' : '#1d4ed8',
         dimKtp: isDark ? '#f87171' : '#dc2626',
         angleStroke: '#ea580c',
-        angleFill: isDark ? 'rgba(249, 115, 22, 0.35)' : 'rgba(249, 115, 22, 0.25)'
+        angleFill: isDark ? 'rgba(249, 115, 22, 0.35)' : 'rgba(249, 115, 22, 0.25)',
+        leaderStroke: isDark ? '#f8fafc' : '#000000'
       };
 
       // Вспомогательная функция отрисовки L-образного уголка полилинией (SVG polygon)
-      // dx, dy задают направление полок (+1 или -1), leg — длина полки, thick — толщина полки
       const drawAngleSvg = (vx, vy, dx, dy, leg, thick) => {
         const pts = [
           `${vx},${vy}`,
@@ -1043,6 +1060,20 @@
           `${vx},${vy + dy * leg}`
         ].join(' ');
         return `<polygon points="${pts}" fill="${colors.angleFill}" stroke="${colors.angleStroke}" stroke-width="10" stroke-linejoin="miter" />`;
+      };
+
+      // Вспомогательная функция отрисовки позиционной выноски (лидер с полкой и номером позиции)
+      const drawCalloutSvg = (px, py, elbowX, elbowY, shelfDir, label) => {
+        const shelfLen = 210;
+        const endX = elbowX + shelfDir * shelfLen;
+        const textX = (elbowX + endX) / 2;
+        return `
+          <g>
+            <circle cx="${px}" cy="${py}" r="22" fill="${colors.leaderStroke}" />
+            <polyline points="${px},${py} ${elbowX},${elbowY} ${endX},${elbowY}" fill="none" stroke="${colors.leaderStroke}" stroke-width="11" />
+            <text x="${textX}" y="${elbowY - 26}" text-anchor="middle" fill="${colors.leaderStroke}" font-family="JetBrains Mono, monospace" font-style="italic" font-size="115" font-weight="700">${label}</text>
+          </g>
+        `;
       };
 
       const pad = state.showGrounding ? 1750 : 950;
@@ -1069,14 +1100,14 @@
         const elLeg = 220;
         const elThick = 36;
         const electrodes = [
-          [gx, gy, 1, 1],               // левый верхний угол
-          [gx + gw / 2, gy, 1, 1],      // середина верхней стороны
-          [gx + gw, gy, -1, 1],         // правый верхний угол
-          [gx, gy + gh / 2, 1, -1],     // середина левой стороны
-          [gx + gw, gy + gh / 2, -1, 1],// середина правой стороны
-          [gx, gy + gh, 1, -1],         // левый нижний угол
-          [gx + gw / 2, gy + gh, 1, -1],// середина нижней стороны
-          [gx + gw, gy + gh, -1, -1]    // правый нижний угол
+          [gx, gy, 1, 1],
+          [gx + gw / 2, gy, 1, 1],
+          [gx + gw, gy, -1, 1],
+          [gx, gy + gh / 2, 1, -1],
+          [gx + gw, gy + gh / 2, -1, 1],
+          [gx, gy + gh, 1, -1],
+          [gx + gw / 2, gy + gh, 1, -1],
+          [gx + gw, gy + gh, -1, -1]
         ];
         electrodes.forEach(([ex, ey, dx, dy]) => {
           parts.push(drawAngleSvg(ex, ey, dx, dy, elLeg, elThick));
@@ -1103,13 +1134,13 @@
         if (blk.orientation === 'horizontal') {
           parts.push(`<rect x="${blk.x}" y="${blk.y + blk.h * 0.32}" width="32" height="${blk.h * 0.36}" fill="none" stroke="${colors.blockStroke}" stroke-width="10" />`);
           parts.push(`<rect x="${blk.x + blk.w - 32}" y="${blk.y + blk.h * 0.32}" width="32" height="${blk.h * 0.36}" fill="none" stroke="${colors.blockStroke}" stroke-width="10" />`);
-          parts.push(`<text x="${blk.x + blk.w / 2}" y="${blk.y + blk.h / 2 + 34}" text-anchor="middle" fill="${colors.blockStroke}" font-family="JetBrains Mono, monospace" font-size="95" font-weight="700">${blk.length}</text>`);
+          parts.push(`<text x="${blk.x + blk.w / 2}" y="${blk.y + blk.h / 2 + 34}" text-anchor="middle" fill="${colors.blockStroke}" font-family="JetBrains Mono, monospace" font-style="italic" font-size="95" font-weight="700">${blk.length}</text>`);
         } else {
           parts.push(`<rect x="${blk.x + blk.w * 0.32}" y="${blk.y}" width="${blk.w * 0.36}" height="32" fill="none" stroke="${colors.blockStroke}" stroke-width="10" />`);
           parts.push(`<rect x="${blk.x + blk.w * 0.32}" y="${blk.y + blk.h - 32}" width="${blk.w * 0.36}" height="32" fill="none" stroke="${colors.blockStroke}" stroke-width="10" />`);
           const cx = blk.x + blk.w / 2;
           const cy = blk.y + blk.h / 2;
-          parts.push(`<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${cx} ${cy})" fill="${colors.blockStroke}" font-family="JetBrains Mono, monospace" font-size="95" font-weight="700">${blk.length}</text>`);
+          parts.push(`<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${cx} ${cy})" fill="${colors.blockStroke}" font-family="JetBrains Mono, monospace" font-style="italic" font-size="95" font-weight="700">${blk.length}</text>`);
         }
       });
 
@@ -1124,108 +1155,184 @@
       parts.push(drawAngleSvg(0, sol.fundB, 1, -1, strapLeg, strapThick));
       parts.push(drawAngleSvg(sol.fundL, sol.fundB, -1, -1, strapLeg, strapThick));
 
+      // 3.2. Позиционные выноски без взаимных пересечений (чёрный цвет)
+      const callouts = computeNonOverlappingCallouts(sol, state.showGrounding);
+      callouts.fbsCallouts.forEach(c => {
+        parts.push(drawCalloutSvg(c.px, c.py, c.elbowX, c.elbowY, c.dir, c.label));
+      });
+      parts.push(drawCalloutSvg(
+        callouts.angleCallout.px,
+        callouts.angleCallout.py,
+        callouts.angleCallout.elbowX,
+        callouts.angleCallout.elbowY,
+        callouts.angleCallout.dir,
+        callouts.angleCallout.label
+      ));
+      callouts.groundCallouts.forEach(c => {
+        parts.push(drawCalloutSvg(c.px, c.py, c.elbowX, c.elbowY, c.dir, c.label));
+      });
+
       // 4. Контур рамы КТП (красный)
       parts.push(`<rect x="${sol.ktpX}" y="${sol.ktpY}" width="${sol.ktpL}" height="${sol.ktpB}" fill="none" stroke="${colors.ktpStroke}" stroke-width="28" />`);
 
       // 5. Размерные линии (сверху и справа)
       const topY1 = state.showGrounding ? -1250 : -320;
       const topY2 = state.showGrounding ? -1520 : -580;
-      parts.push(drawDimHorizontal(sol.ktpX, sol.ktpX + sol.ktpL, topY1, `${sol.ktpL} мм`, colors.dimKtp, sol.ktpY));
-      parts.push(drawDimHorizontal(0, sol.fundL, topY2, `${sol.fundL} мм`, colors.dimFund, 0));
-
       const rightX1 = state.showGrounding ? sol.fundL + 1220 : sol.fundL + 300;
       const rightX2 = state.showGrounding ? sol.fundL + 1480 : sol.fundL + 560;
-      parts.push(drawDimVertical(sol.ktpY, sol.ktpY + sol.ktpB, rightX1, `${sol.ktpB} мм`, colors.dimKtp, sol.ktpX + sol.ktpL));
-      parts.push(drawDimVertical(0, sol.fundB, rightX2, `${sol.fundB} мм`, colors.dimFund, sol.fundL));
+
+      // Выносные линии размеров КТП и фундамента
+      parts.push(`<g stroke="${colors.dimKtp}" stroke-width="8" stroke-dasharray="28 18" opacity="0.75">
+        <line x1="${sol.ktpX}" y1="${sol.ktpY}" x2="${sol.ktpX}" y2="${topY1}" />
+        <line x1="${sol.ktpX + sol.ktpL}" y1="${sol.ktpY}" x2="${sol.ktpX + sol.ktpL}" y2="${topY1}" />
+        <line x1="${sol.ktpX + sol.ktpL}" y1="${sol.ktpY}" x2="${rightX1}" y2="${sol.ktpY}" />
+        <line x1="${sol.ktpX + sol.ktpL}" y1="${sol.ktpY + sol.ktpB}" x2="${rightX1}" y2="${sol.ktpY + sol.ktpB}" />
+      </g>`);
+      parts.push(drawDimHorizontal(sol.ktpX, sol.ktpX + sol.ktpL, topY1, `${sol.ktpL} мм`, colors.dimKtp));
+      parts.push(drawDimVertical(sol.ktpY, sol.ktpY + sol.ktpB, rightX1, `${sol.ktpB} мм`, colors.dimKtp));
+
+      parts.push(`<g stroke="${colors.dimFund}" stroke-width="8" stroke-dasharray="28 18" opacity="0.75">
+        <line x1="0" y1="0" x2="0" y2="${topY2}" />
+        <line x1="${sol.fundL}" y1="0" x2="${sol.fundL}" y2="${topY2}" />
+        <line x1="${sol.fundL}" y1="0" x2="${rightX2}" y2="0" />
+        <line x1="${sol.fundL}" y1="${sol.fundB}" x2="${rightX2}" y2="${sol.fundB}" />
+      </g>`);
+      parts.push(drawDimHorizontal(0, sol.fundL, topY2, `${sol.fundL} мм`, colors.dimFund));
+      parts.push(drawDimVertical(0, sol.fundB, rightX2, `${sol.fundB} мм`, colors.dimFund));
 
       if (state.showGrounding) {
         const bottomY = sol.fundB + GROUND_OFFSET + 320;
         const rightX3 = sol.fundL + GROUND_OFFSET + 740;
-        parts.push(drawDimHorizontal(-GROUND_OFFSET, sol.fundL + GROUND_OFFSET, bottomY, `${sol.groundL} мм`, colors.dimLine, sol.fundB + GROUND_OFFSET));
-        parts.push(drawDimVertical(-GROUND_OFFSET, sol.fundB + GROUND_OFFSET, rightX3, `${sol.groundB} мм`, colors.dimLine, sol.fundL + GROUND_OFFSET));
+        parts.push(drawDimHorizontal(-GROUND_OFFSET, sol.fundL + GROUND_OFFSET, bottomY, `${sol.groundL} мм (ЗУ)`, colors.dimLine));
+        parts.push(drawDimVertical(-GROUND_OFFSET, sol.fundB + GROUND_OFFSET, rightX3, `${sol.groundB} мм (ЗУ)`, colors.dimLine));
       }
 
-      parts.push(`</g>`);
-      svg.innerHTML = parts.join('');
-    }
-
-    function drawDimHorizontal(x1, x2, y, label, color, extFromY = y) {
-      const tick = 36;
-      const midX = (x1 + x2) / 2;
-      return `
-        <g>
-          <line x1="${x1}" y1="${extFromY}" x2="${x1}" y2="${y - 45}" stroke="${color}" stroke-width="8" stroke-opacity="0.65" />
-          <line x1="${x2}" y1="${extFromY}" x2="${x2}" y2="${y - 45}" stroke="${color}" stroke-width="8" stroke-opacity="0.65" />
-          <line x1="${x1 - 50}" y1="${y}" x2="${x2 + 50}" y2="${y}" stroke="${color}" stroke-width="10" />
-          <line x1="${x1 - tick}" y1="${y + tick}" x2="${x1 + tick}" y2="${y - tick}" stroke="${color}" stroke-width="14" />
-          <line x1="${x2 - tick}" y1="${y + tick}" x2="${x2 + tick}" y2="${y - tick}" stroke="${color}" stroke-width="14" />
-          <text x="${midX}" y="${y - 32}" text-anchor="middle" fill="${color}" font-family="JetBrains Mono, monospace" font-size="115" font-weight="700">${label}</text>
-        </g>
-      `;
-    }
-
-    function drawDimVertical(y1, y2, x, label, color, extFromX = x) {
-      const tick = 36;
-      const midY = (y1 + y2) / 2;
-      return `
-        <g>
-          <line x1="${extFromX}" y1="${y1}" x2="${x + 45}" y2="${y1}" stroke="${color}" stroke-width="8" stroke-opacity="0.65" />
-          <line x1="${extFromX}" y1="${y2}" x2="${x + 45}" y2="${y2}" stroke="${color}" stroke-width="8" stroke-opacity="0.65" />
-          <line x1="${x}" y1="${y1 - 50}" x2="${x}" y2="${y2 + 50}" stroke="${color}" stroke-width="10" />
-          <line x1="${x - tick}" y1="${y1 + tick}" x2="${x + tick}" y2="${y1 - tick}" stroke="${color}" stroke-width="14" />
-          <line x1="${x - tick}" y1="${y2 + tick}" x2="${x + tick}" y2="${y2 - tick}" stroke="${color}" stroke-width="14" />
-          <text x="${x - 32}" y="${midY}" text-anchor="middle" transform="rotate(-90 ${x - 32} ${midY})" fill="${color}" font-family="JetBrains Mono, monospace" font-size="115" font-weight="700">${label}</text>
-        </g>
-      `;
+      parts.push('</g>');
+      svg.innerHTML = parts.join('\n');
     }
 
     /**
-     * Генерация DXF (AutoCAD R12) с разбивкой по слоям
+     * Генерация векторного файла DXF (AutoCAD R12) с разбивкой по слоям
      */
     function generateDXF(sol) {
-      const lines = ['0', 'SECTION', '2', 'ENTITIES'];
+      const lines = [
+        '0', 'SECTION',
+        '2', 'HEADER',
+        '9', '$INSUNITS', '70', '4',
+        '0', 'ENDSEC',
+        '0', 'SECTION',
+        '2', 'TABLES',
+        '0', 'TABLE', '2', 'LAYER', '70', '5',
+        '0', 'LAYER', '2', 'FUND_FBS', '70', '0', '62', '6', '6', 'CONTINUOUS',
+        '0', 'LAYER', '2', 'FUND_OUTLINE', '70', '0', '62', '5', '6', 'CONTINUOUS',
+        '0', 'LAYER', '2', 'KTP_FRAME', '70', '0', '62', '1', '6', 'CONTINUOUS',
+        '0', 'LAYER', '2', 'GROUNDING', '70', '0', '62', '30', '6', 'CONTINUOUS',
+        '0', 'LAYER', '2', 'DIMENSIONS', '70', '0', '62', '7', '6', 'CONTINUOUS',
+        '0', 'ENDTAB',
+        '0', 'ENDSEC',
+        '0', 'SECTION',
+        '2', 'ENTITIES'
+      ];
 
-      const addRect = (layer, x1, y1, x2, y2) => {
-        const pts = [[x1, -y1], [x2, -y1], [x2, -y2], [x1, -y2], [x1, -y1]];
-        for (let i = 0; i < 4; i++) {
-          lines.push(
-            '0', 'LINE', '8', layer,
-            '10', pts[i][0].toFixed(1), '20', pts[i][1].toFixed(1), '30', '0.0',
-            '11', pts[i + 1][0].toFixed(1), '21', pts[i + 1][1].toFixed(1), '31', '0.0'
-          );
-        }
+      const addRect = (layer, x, y, w, h) => {
+        const x1 = x.toFixed(2), y1 = (-y).toFixed(2);
+        const x2 = (x + w).toFixed(2), y2 = (-(y + h)).toFixed(2);
+        const segs = [
+          [x1, y1, x2, y1],
+          [x2, y1, x2, y2],
+          [x2, y2, x1, y2],
+          [x1, y2, x1, y1]
+        ];
+        segs.forEach(([sx1, sy1, sx2, sy2]) => {
+          lines.push('0', 'LINE', '8', layer, '10', sx1, '20', sy1, '30', '0.0', '11', sx2, '21', sy2, '31', '0.0');
+        });
       };
 
-      sol.placedBlocks.forEach(b => addRect('FUND_FBS', b.x, b.y, b.x + b.w, b.y + b.h));
+      const addText = (layer, x, y, h, rot, txt) => {
+        lines.push(
+          '0', 'TEXT',
+          '8', layer,
+          '10', x.toFixed(2),
+          '20', (-y).toFixed(2),
+          '30', '0.0',
+          '40', h.toFixed(2),
+          '50', rot.toFixed(1),
+          '1', txt
+        );
+      };
+
+      sol.placedBlocks.forEach(b => {
+        addRect('FUND_FBS', b.x, b.y, b.w, b.h);
+        const rot = b.orientation === 'vertical' ? 90 : 0;
+        addText('FUND_FBS', b.x + b.w / 2 - 40, b.y + b.h / 2 + 20, 90, rot, `${b.length}`);
+      });
+
       addRect('FUND_OUTLINE', 0, 0, sol.fundL, sol.fundB);
-      addRect('KTP_FRAME', sol.ktpX, sol.ktpY, sol.ktpX + sol.ktpL, sol.ktpY + sol.ktpB);
+      addRect('KTP_FRAME', sol.ktpX, sol.ktpY, sol.ktpL, sol.ktpB);
 
       if (state.showGrounding) {
-        addRect('GROUNDING', -GROUND_OFFSET, -GROUND_OFFSET, sol.fundL + GROUND_OFFSET, sol.fundB + GROUND_OFFSET);
+        addRect('GROUNDING', -GROUND_OFFSET, -GROUND_OFFSET, sol.groundL, sol.groundB);
       }
 
+      addText('DIMENSIONS', sol.fundL / 2 - 220, -250, 110, 0, `Фундамент ФБС: ${sol.fundL}x${sol.fundB} мм`);
+      addText('DIMENSIONS', sol.ktpX + sol.ktpL / 2 - 200, sol.ktpY + sol.ktpB / 2, 110, 0, `КТП: ${sol.ktpL}x${sol.ktpB} мм`);
+
       lines.push('0', 'ENDSEC', '0', 'EOF');
-      return lines.join('\r\n');
+      return lines.join('\n');
     }
 
     /**
-     * Генерация скрипта команд AutoCAD для вставки замкнутых полилиний в масштабе 1:50 с ручной точкой вставки
+     * Генерация скрипта команд AutoCAD для вставки полилиний, размеров (текст ISOCPEUR курсив 2.5 + полилинии),
+     * позиционных выносок и таблиц спецификаций справа от чертежа в масштабе 1:50 с ручной точкой вставки
      */
     function generateAutoCADCommandScript(sol) {
-      const scale = 0.02; // Масштаб 1:50
+      const scale = 0.02; // Масштаб 1:50 (1000 мм = 20 ед. чертежа, высота текста 2.5 = 125 мм в натуре)
+      const fmt = (n, d = 2) => n.toFixed(d).replace('.', ',');
       const cmds = ['_OSMODE 0'];
 
+      const toX = (x) => (x * scale).toFixed(3);
+      const toY = (y) => (-y * scale).toFixed(3);
+
+      // Замкнутый прямоугольник полилинией
       const addPlineRect = (x, y, w, h) => {
-        const x1 = (x * scale).toFixed(3);
-        const y1 = (-y * scale).toFixed(3);
-        const x2 = ((x + w) * scale).toFixed(3);
-        const y2 = (-(y + h) * scale).toFixed(3);
+        const x1 = toX(x), y1 = toY(y);
+        const x2 = toX(x + w), y2 = toY(y + h);
         cmds.push(`_PLINE ${x1},${y1} ${x2},${y1} ${x2},${y2} ${x1},${y2} ${x1},${y1}`);
         cmds.push('');
       };
 
+      // Отрезок полилинией
+      const addPlineSeg = (x1, y1, x2, y2) => {
+        cmds.push(`_PLINE ${toX(x1)},${toY(y1)} ${toX(x2)},${toY(y2)}`);
+        cmds.push('');
+      };
+
+      // Ломаная полилиния из массива точек [[x, y], ...]
+      const addPlinePath = (pts) => {
+        const coordStr = pts.map(([px, py]) => `${toX(px)},${toY(py)}`).join(' ');
+        cmds.push(`_PLINE ${coordStr}`);
+        cmds.push('');
+      };
+
+      // Текст AutoCAD высотой 2.5 шрифтом ISOCPEUR курсив через неинтерактивную команду _-MTEXT
+      const addAcadText = (x, y, rotDeg, str, align = '_MC', boxWidthMm = 500) => {
+        const halfBox = 250; // рамка привязки 5 мм в масштабе 1:50
+        const formatted = `{\\fISOCPEUR|i1;${str}}`;
+        if (align === '_L' || align === '_ML') {
+          // Аккуратное выравнивание по левому краю без растягивания букв по ширине (\pqd;)
+          const compactFormatted = `{\\fISOCPEUR|i1;\\W0.85;${str}}`;
+          cmds.push(`_-MTEXT ${toX(x)},${toY(y - halfBox)} _H 2.5 _J _ML _R ${rotDeg} ${toX(x + boxWidthMm)},${toY(y + halfBox)} ${compactFormatted}`);
+        } else {
+          const x1 = toX(x - halfBox), y1 = toY(y - halfBox);
+          const x2 = toX(x + halfBox), y2 = toY(y + halfBox);
+          cmds.push(`_-MTEXT ${x1},${y1} _H 2.5 _J _MC _R ${rotDeg} ${x2},${y2} ${formatted}`);
+        }
+        cmds.push('');
+      };
+
+      // L-образный уголок полилинией
       const addPlineAngle = (vx, vy, dx, dy, leg, thick) => {
-        const pts = [
+        addPlinePath([
           [vx, vy],
           [vx + dx * leg, vy],
           [vx + dx * leg, vy + dy * thick],
@@ -1233,22 +1340,57 @@
           [vx + dx * thick, vy + dy * leg],
           [vx, vy + dy * leg],
           [vx, vy]
-        ];
-        const coordStr = pts.map(([px, py]) => `${(px * scale).toFixed(3)},${(-py * scale).toFixed(3)}`).join(' ');
-        cmds.push(`_PLINE ${coordStr}`);
-        cmds.push('');
+        ]);
       };
 
-      // 1. Блоки ФБС — фиолетовый (ACI 6)
+      // Размерные линии полилиниями + текст размера
+      const addDimHorizontalCad = (x1, x2, y, label, extFromY = y) => {
+        const tick = 36;
+        const midX = (x1 + x2) / 2;
+        addPlineSeg(x1, extFromY, x1, y - 45);
+        addPlineSeg(x2, extFromY, x2, y - 45);
+        addPlineSeg(x1 - 50, y, x2 + 50, y);
+        addPlineSeg(x1 - tick, y + tick, x1 + tick, y - tick);
+        addPlineSeg(x2 - tick, y + tick, x2 + tick, y - tick);
+        addAcadText(midX, y - 85, 0, label, '_MC');
+      };
+
+      const addDimVerticalCad = (y1, y2, x, label, extFromX = x) => {
+        const tick = 36;
+        const midY = (y1 + y2) / 2;
+        addPlineSeg(extFromX, y1, x + 45, y1);
+        addPlineSeg(extFromX, y2, x + 45, y2);
+        addPlineSeg(x, y1 - 50, x, y2 + 50);
+        addPlineSeg(x - tick, y1 + tick, x + tick, y1 - tick);
+        addPlineSeg(x - tick, y2 + tick, x + tick, y2 - tick);
+        addAcadText(x - 85, midY, 90, label, '_MC');
+      };
+
+      // Позиционная выноска (полилиния + номер позиции из таблицы)
+      const addCalloutCad = (px, py, elbowX, elbowY, shelfDir, label) => {
+        const shelfLen = 220;
+        const endX = elbowX + shelfDir * shelfLen;
+        const textX = (elbowX + endX) / 2;
+        addPlinePath([[px, py], [elbowX, elbowY], [endX, elbowY]]);
+        addAcadText(textX, elbowY - 75, 0, label, '_MC');
+      };
+
+      // 1. Блоки ФБС (полилинии + подпись длины 880 / 1180 / 2380 внутри каждого блока) — фиолетовый (ACI 6)
       cmds.push('_CECOLOR 6');
-      sol.placedBlocks.forEach(b => addPlineRect(b.x, b.y, b.w, b.h));
+      sol.placedBlocks.forEach(b => {
+        addPlineRect(b.x, b.y, b.w, b.h);
+        const cx = b.x + b.w / 2;
+        const cy = b.y + b.h / 2;
+        const rot = b.orientation === 'vertical' ? 90 : 0;
+        addAcadText(cx, cy, rot, `${b.length}`, '_MC');
+      });
 
       // 2. Контур рамы КТП — красный (ACI 1)
       cmds.push('_CECOLOR 1');
       addPlineRect(sol.ktpX, sol.ktpY, sol.ktpL, sol.ktpB);
 
-      // 3. Уголки обвязки и контур заземления
-      cmds.push('_CECOLOR 30'); // Оранжевый (ACI 30) для уголков
+      // 3. Уголки обвязки и электроды контура заземления — оранжевый (ACI 30)
+      cmds.push('_CECOLOR 30');
       const strapLeg = 260;
       const strapThick = 34;
       addPlineAngle(0, 0, 1, 1, strapLeg, strapThick);
@@ -1275,19 +1417,145 @@
         ];
         electrodes.forEach(([ex, ey, dx, dy]) => addPlineAngle(ex, ey, dx, dy, elLeg, elThick));
 
-        // 4. Контур заземления — синий (ACI 5)
+        // 4. Контур заземления и токоотводы — синий (ACI 5)
         cmds.push('_CECOLOR 5');
         addPlineRect(gx, gy, gw, gh);
+        const leadY1 = sol.ktpY + sol.ktpB * 0.35;
+        const leadY2 = sol.ktpY + sol.ktpB * 0.65;
+        addPlineSeg(gx, leadY1, sol.ktpX, leadY1);
+        addPlineSeg(gx + gw, leadY2, sol.ktpX + sol.ktpL, leadY2);
+      }
+
+      // 5. Размерные линии (полилинии) и значения размеров (текст)
+      cmds.push('_CECOLOR 1');
+      const topY1 = state.showGrounding ? -1250 : -320;
+      const rightX1 = state.showGrounding ? sol.fundL + 1220 : sol.fundL + 300;
+      addDimHorizontalCad(sol.ktpX, sol.ktpX + sol.ktpL, topY1, `${sol.ktpL}`, sol.ktpY);
+      addDimVerticalCad(sol.ktpY, sol.ktpY + sol.ktpB, rightX1, `${sol.ktpB}`, sol.ktpX + sol.ktpL);
+
+      cmds.push('_CECOLOR 5');
+      const topY2 = state.showGrounding ? -1520 : -580;
+      const rightX2 = state.showGrounding ? sol.fundL + 1480 : sol.fundL + 560;
+      addDimHorizontalCad(0, sol.fundL, topY2, `${sol.fundL}`, 0);
+      addDimVerticalCad(0, sol.fundB, rightX2, `${sol.fundB}`, sol.fundL);
+
+      if (state.showGrounding) {
+        cmds.push('_CECOLOR 7');
+        const gx = -GROUND_OFFSET;
+        const gy = -GROUND_OFFSET;
+        addDimHorizontalCad(gx, 0, gy + 260, `${GROUND_OFFSET}`, gy);
+        const bottomY = sol.fundB + GROUND_OFFSET + 320;
+        const rightX3 = sol.fundL + GROUND_OFFSET + 740;
+        addDimHorizontalCad(-GROUND_OFFSET, sol.fundL + GROUND_OFFSET, bottomY, `${sol.groundL}`, sol.fundB + GROUND_OFFSET);
+        addDimVerticalCad(-GROUND_OFFSET, sol.fundB + GROUND_OFFSET, rightX3, `${sol.groundB}`, sol.fundL + GROUND_OFFSET);
+      }
+
+      // 6. Позиционные выноски на элементы чертежа (чёрный/белый цвет ACI 7, без пересечений)
+      cmds.push('_CECOLOR 7');
+      const callouts = computeNonOverlappingCallouts(sol, state.showGrounding);
+      callouts.fbsCallouts.forEach(c => {
+        addCalloutCad(c.px, c.py, c.elbowX, c.elbowY, c.dir, c.label);
+      });
+      addCalloutCad(
+        callouts.angleCallout.px,
+        callouts.angleCallout.py,
+        callouts.angleCallout.elbowX,
+        callouts.angleCallout.elbowY,
+        callouts.angleCallout.dir,
+        callouts.angleCallout.label
+      );
+      callouts.groundCallouts.forEach(c => {
+        addCalloutCad(c.px, c.py, c.elbowX, c.elbowY, c.dir, c.label);
+      });
+
+      // Ширины столбцов в мм натуры (в масштабе 1:50 = 15, 130, 25, 20 ед. чертежа -> общая ширина 190 ед.)
+      const tableStartX = (state.showGrounding ? sol.fundL + GROUND_OFFSET + 1400 : sol.fundL + 1100);
+      let tableCursorY = (state.showGrounding ? -GROUND_OFFSET : 0);
+      const colWidths = [750, 6500, 1250, 1000];
+      const totalTableW = colWidths.reduce((a, b) => a + b, 0);
+      const rowH = 380; // 7.6 ед. чертежа на строку при высоте текста 2.5
+
+      const drawAcadSpecTable = (title, rowsData) => {
+        // Заголовок над таблицей с нормальным межбуквенным интервалом
+        addAcadText(tableStartX, tableCursorY - 120, 0, title, '_ML', totalTableW);
+
+        const allRows = [
+          ['Поз.', 'Наименование и марка', 'Кол-во', 'Ед. изм.'],
+          ...rowsData
+        ];
+
+        const tableTopY = tableCursorY;
+        const tableBottomY = tableTopY + allRows.length * rowH;
+
+        // Внешний контур таблицы полилинией
+        addPlineRect(tableStartX, tableTopY, totalTableW, allRows.length * rowH);
+
+        // Вертикальные линии столбцов полилиниями
+        let curColX = tableStartX;
+        for (let c = 0; c < colWidths.length - 1; c++) {
+          curColX += colWidths[c];
+          addPlineSeg(curColX, tableTopY, curColX, tableBottomY);
+        }
+
+        // Горизонтальные разделители строк и текст ячеек
+        allRows.forEach((rowCells, rIdx) => {
+          const rTop = tableTopY + rIdx * rowH;
+          const rMidY = rTop + rowH / 2;
+          if (rIdx > 0) {
+            addPlineSeg(tableStartX, rTop, tableStartX + totalTableW, rTop);
+          }
+
+          let cellX = tableStartX;
+          rowCells.forEach((cellVal, cIdx) => {
+            const cw = colWidths[cIdx];
+            if (cIdx === 1) {
+              if (rIdx === 0) {
+                // Заголовок столбца "Наименование и марка" по центру ячейки
+                addAcadText(cellX + cw / 2, rMidY, 0, String(cellVal), '_MC');
+              } else {
+                // Строки наименований с нормальным интервалом и выравниванием по левому краю с отступом
+                addAcadText(cellX + 120, rMidY, 0, String(cellVal), '_ML', cw - 200);
+              }
+            } else {
+              addAcadText(cellX + cw / 2, rMidY, 0, String(cellVal), '_MC');
+            }
+            cellX += cw;
+          });
+        });
+
+        tableCursorY = tableBottomY + 650;
+      };
+
+      // Формируем строки Таблицы 1
+      const t1Rows = [];
+      let posCounter = 1;
+      sol.blockSpecList.forEach(item => {
+        t1Rows.push([String(posCounter++), item.fullName, String(item.count), 'шт.']);
+      });
+      sol.strappingSpecList.forEach(item => {
+        t1Rows.push([String(posCounter++), item.name, fmt(item.qty, 2), item.unit]);
+      });
+      drawAcadSpecTable('1. Спецификация элементов фундамента и обвязки блоков ФБС', t1Rows);
+
+      // Формируем строки Таблицы 2 с продолжением сквозной нумерации
+      if (state.showGrounding) {
+        const t2Rows = sol.groundingSpecList.map(item => [
+          String(posCounter++),
+          item.name,
+          fmt(item.qty, 2),
+          item.unit
+        ]);
+        drawAcadSpecTable('2. Спецификация материалов для контура заземления КТП', t2Rows);
       }
 
       // Возврат текущего цвета в ByLayer
       cmds.push('_CECOLOR BYLAYER');
 
-      // Перенос всех созданных объектов за левый верхний угол фундамента (0,0) с ручным выбором точки вставки
-      const selMinX = ((state.showGrounding ? -GROUND_OFFSET : 0) - 50) * scale;
-      const selMaxY = ((state.showGrounding ? GROUND_OFFSET : 0) + 50) * scale;
-      const selMaxX = ((state.showGrounding ? sol.fundL + GROUND_OFFSET : sol.fundL) + 50) * scale;
-      const selMinY = -((state.showGrounding ? sol.fundB + GROUND_OFFSET : sol.fundB) + 50) * scale;
+      // Выделение всей вставленной композиции (чертёж + размеры + таблицы) и перенос за базовую точку 0,0 вручную
+      const selMinX = ((state.showGrounding ? -GROUND_OFFSET : 0) - 450) * scale;
+      const selMaxY = ((state.showGrounding ? GROUND_OFFSET : 0) + 1700) * scale;
+      const selMaxX = (tableStartX + totalTableW + 200) * scale;
+      const selMinY = -(Math.max(state.showGrounding ? sol.fundB + GROUND_OFFSET + 600 : sol.fundB + 500, tableCursorY)) * scale;
 
       cmds.push(`_MOVE _C ${selMinX.toFixed(2)},${selMaxY.toFixed(2)} ${selMaxX.toFixed(2)},${selMinY.toFixed(2)}`);
       cmds.push('');
@@ -1298,271 +1566,324 @@
     /**
      * Копирование текста в буфер обмена
      */
-    function copyTextToClipboard(text) {
-      if (navigator.clipboard && window.isSecureContext) {
-        return navigator.clipboard.writeText(text).catch(() => fallbackCopyText(text));
+    function copyTextToClipboard(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (err) {
+        showToast('Не удалось скопировать в буфер обмена');
       }
-      return fallbackCopyText(text);
+      document.body.removeChild(textarea);
     }
 
-    function fallbackCopyText(text) {
-      return new Promise((resolve) => {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.left = '-9999px';
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-          document.execCommand('copy');
-        } catch (err) {
-          console.error(err);
-        }
-        document.body.removeChild(ta);
-        resolve();
+    /**
+     * Отрисовка списка вариантов раскладки блоков
+     */
+    function renderVariantsList() {
+      const listEl = document.getElementById('variants-list');
+      const badgeEl = document.getElementById('variants-count-badge');
+      if (!listEl) return;
+
+      badgeEl.textContent = `${state.variants.length} шт.`;
+      listEl.innerHTML = '';
+
+      state.variants.forEach((v, idx) => {
+        const isActive = idx === state.selectedVariantIdx;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `variant-card w-full text-left p-3 cursor-pointer ${isActive ? 'active' : ''}`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-xs font-extrabold text-main">
+              Вариант ${idx + 1} ${idx === 0 ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/20 text-emerald-600 ml-1">Оптимальный</span>' : ''}
+            </span>
+            <span class="text-[11px] font-bold cad-font text-blue-600">${v.fundL}×${v.fundB}</span>
+          </div>
+          <div class="text-[11px] font-semibold text-muted mb-1">${v.summaryText} (${v.totalBlocks} шт.)</div>
+          <div class="flex items-center justify-between text-[10px] text-faint">
+            <span>${v.schemeLabel}</span>
+            <span>Свес: ${Math.round(v.marginL)} / ${Math.round(v.marginB)} мм</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          state.selectedVariantIdx = idx;
+          state.currentSolution = state.variants[idx];
+          renderVariantsList();
+          updateStatsAndTables(state.currentSolution);
+          renderCADDrawing(state.currentSolution);
+        });
+        listEl.appendChild(btn);
       });
     }
 
     /**
-     * Пересчёт и перерисовка при изменении входных параметров
+     * Обновление сводных показателей и компактных таблиц спецификации (4 колонки)
+     */
+    function updateStatsAndTables(sol) {
+      if (!sol) return;
+      const fmt = (n, d = 2) => n.toFixed(d).replace('.', ',');
+
+      document.getElementById('layout-scheme-badge').textContent = sol.schemeLabel;
+      document.getElementById('stat-fund-dims').textContent = `${sol.fundL} × ${sol.fundB} мм`;
+      document.getElementById('stat-margin').textContent = `${Math.round(sol.marginL)} / ${Math.round(sol.marginB)} мм`;
+      document.getElementById('stat-total-blocks').textContent = `${sol.totalBlocks} шт.`;
+      document.getElementById('stat-total-weight').textContent = `${fmt(sol.totalWeightTons, 2)} т (${fmt(sol.totalVolumeM3, 2)} м³)`;
+
+      // Таблица 1: Фундамент и обвязка блоков
+      const tbody1 = document.getElementById('spec-tbody');
+      const tfoot1 = document.getElementById('spec-tfoot');
+      tbody1.innerHTML = '';
+
+      let posCounter = 1;
+      sol.blockSpecList.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-blue-600/5 transition';
+        tr.innerHTML = `
+          <td class="py-2 px-2.5 text-center font-bold cad-font border-r border-divider">${posCounter++}</td>
+          <td class="py-2 px-3 font-semibold text-left border-r border-divider">${item.fullName}</td>
+          <td class="py-2 px-2.5 text-center font-extrabold cad-font border-r border-divider">${item.count}</td>
+          <td class="py-2 px-2.5 text-center text-muted">шт.</td>
+        `;
+        tbody1.appendChild(tr);
+      });
+
+      sol.strappingSpecList.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-blue-600/5 transition';
+        tr.innerHTML = `
+          <td class="py-2 px-2.5 text-center font-bold cad-font border-r border-divider">${posCounter++}</td>
+          <td class="py-2 px-3 font-medium text-left border-r border-divider">${item.name}</td>
+          <td class="py-2 px-2.5 text-center font-extrabold cad-font border-r border-divider">${fmt(item.qty, 2)}</td>
+          <td class="py-2 px-2.5 text-center text-muted">${item.unit}</td>
+        `;
+        tbody1.appendChild(tr);
+      });
+
+      tfoot1.innerHTML = `
+        <tr>
+          <td colspan="2" class="py-2 px-3 text-right border-r border-divider">Итого блоков / масса конструкции:</td>
+          <td colspan="2" class="py-2 px-2.5 text-center cad-font text-blue-600">${sol.totalBlocks} шт. / ${fmt(sol.totalWeightTons, 2)} т</td>
+        </tr>
+      `;
+
+      // Таблица 2: Контур заземления КТП (продолжение сквозной нумерации)
+      const groundSection = document.getElementById('grounding-spec-section');
+      if (state.showGrounding) {
+        groundSection.style.display = 'block';
+        document.getElementById('ground-spec-dims').textContent = `${sol.groundL} × ${sol.groundB} мм`;
+
+        const tbody2 = document.getElementById('ground-tbody');
+        const tfoot2 = document.getElementById('ground-tfoot');
+        tbody2.innerHTML = '';
+
+        let totalGroundWeightKg = 0;
+        sol.groundingSpecList.forEach(item => {
+          totalGroundWeightKg += item.weightKg;
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-blue-600/5 transition';
+          tr.innerHTML = `
+            <td class="py-2 px-2.5 text-center font-bold cad-font border-r border-divider">${posCounter++}</td>
+            <td class="py-2 px-3 font-medium text-left border-r border-divider">${item.name}</td>
+            <td class="py-2 px-2.5 text-center font-extrabold cad-font border-r border-divider">${fmt(item.qty, 2)}</td>
+            <td class="py-2 px-2.5 text-center text-muted">${item.unit}</td>
+          `;
+          tbody2.appendChild(tr);
+        });
+
+        tfoot2.innerHTML = `
+          <tr>
+            <td colspan="2" class="py-2 px-3 text-right border-r border-divider">Итого масса металла ЗУ:</td>
+            <td colspan="2" class="py-2 px-2.5 text-center cad-font text-blue-600">${fmt(totalGroundWeightKg, 2)} кг</td>
+          </tr>
+        `;
+      } else {
+        groundSection.style.display = 'none';
+      }
+    }
+
+    /**
+     * Полный пересчёт вариантов при изменении входных параметров
      */
     function recalculateAndRender() {
-      const rawL = parseFloat(document.getElementById('input-length').value);
-      const rawB = parseFloat(document.getElementById('input-width').value);
-      const rawGap = parseFloat(document.getElementById('input-joint-gap').value);
-      const rawLead = parseFloat(document.getElementById('input-ground-lead').value);
+      const lenInput = document.getElementById('input-length');
+      const widInput = document.getElementById('input-width');
+      const gapInput = document.getElementById('input-joint-gap');
+      const leadInput = document.getElementById('input-ground-lead');
 
-      if (isNaN(rawL) || isNaN(rawB) || rawL <= 0 || rawB <= 0) {
-        return;
-      }
+      const rawL = parseFloat(lenInput.value) || (state.unit === 'mm' ? 4150 : 4.15);
+      const rawB = parseFloat(widInput.value) || (state.unit === 'mm' ? 2100 : 2.10);
 
-      const lMm = state.unit === 'm' ? Math.round(rawL * 1000) : Math.round(rawL);
-      const bMm = state.unit === 'm' ? Math.round(rawB * 1000) : Math.round(rawB);
-      const gapMm = isNaN(rawGap) ? 0 : Math.max(0, Math.round(rawGap));
-      const leadM = isNaN(rawLead) ? 2.5 : Math.max(0, rawLead);
+      state.ktpLengthMm = Math.max(500, Math.round(state.unit === 'mm' ? rawL : rawL * 1000));
+      state.ktpWidthMm = Math.max(500, Math.round(state.unit === 'mm' ? rawB : rawB * 1000));
+      state.jointGapMm = Math.max(0, parseFloat(gapInput.value) || 0);
+      state.groundLeadM = Math.max(0, parseFloat(leadInput.value) ?? 2.5);
 
-      state.ktpLengthMm = lMm;
-      state.ktpWidthMm = bMm;
-      state.jointGapMm = gapMm;
-      state.groundLeadM = leadM;
-
-      const variants = generateAllFoundationVariants(lMm, bMm, gapMm, leadM);
-      state.variants = variants;
+      state.variants = generateAllFoundationVariants(
+        state.ktpLengthMm,
+        state.ktpWidthMm,
+        state.jointGapMm,
+        state.groundLeadM
+      );
       state.selectedVariantIdx = 0;
-
-      const sol = variants[0];
-      state.currentSolution = sol;
+      state.currentSolution = state.variants[0];
 
       renderVariantsList();
-      updateStatsAndTable(sol);
-      renderCADDrawing(sol);
+      updateStatsAndTables(state.currentSolution);
+      renderCADDrawing(state.currentSolution);
     }
 
     /**
-     * Инициализация обработчиков событий
+     * Инициализация обработчиков событий после загрузки DOM
      */
     document.addEventListener('DOMContentLoaded', () => {
-      const inputL = document.getElementById('input-length');
-      const inputB = document.getElementById('input-width');
-      const inputGap = document.getElementById('input-joint-gap');
-      const inputLead = document.getElementById('input-ground-lead');
-      const btnUnitMm = document.getElementById('unit-mm');
-      const btnUnitM = document.getElementById('unit-m');
-      const toggleGrounding = document.getElementById('toggle-grounding');
-      const btnTheme = document.getElementById('btn-theme-toggle');
+      const lenInput = document.getElementById('input-length');
+      const widInput = document.getElementById('input-width');
+      const gapInput = document.getElementById('input-joint-gap');
+      const leadInput = document.getElementById('input-ground-lead');
+      const unitMmBtn = document.getElementById('unit-mm');
+      const unitMBtn = document.getElementById('unit-m');
+      const groundingToggle = document.getElementById('toggle-grounding');
+      const themeBtn = document.getElementById('btn-theme-toggle');
+      const themeLabel = document.getElementById('theme-label');
 
       // Переключение единиц измерения (мм / м)
-      function setUnit(newUnit) {
-        if (state.unit === newUnit) return;
-        const curL = parseFloat(inputL.value) || 0;
-        const curB = parseFloat(inputB.value) || 0;
-
-        if (newUnit === 'm') {
-          inputL.value = (curL / 1000).toFixed(2);
-          inputB.value = (curB / 1000).toFixed(2);
-          inputL.step = '0.05';
-          inputB.step = '0.05';
-          btnUnitM.className = 'px-2.5 py-1 rounded-md text-xs font-bold bg-blue-600 text-white shadow-xs transition cursor-pointer';
-          btnUnitMm.className = 'px-2.5 py-1 rounded-md text-xs font-bold text-muted hover:text-main transition cursor-pointer';
-        } else {
-          inputL.value = Math.round(curL * 1000);
-          inputB.value = Math.round(curB * 1000);
-          inputL.step = '10';
-          inputB.step = '10';
-          btnUnitMm.className = 'px-2.5 py-1 rounded-md text-xs font-bold bg-blue-600 text-white shadow-xs transition cursor-pointer';
-          btnUnitM.className = 'px-2.5 py-1 rounded-md text-xs font-bold text-muted hover:text-main transition cursor-pointer';
-        }
-        state.unit = newUnit;
-        recalculateAndRender();
-      }
-
-      if (btnUnitMm) btnUnitMm.addEventListener('click', () => setUnit('mm'));
-      if (btnUnitM) btnUnitM.addEventListener('click', () => setUnit('m'));
-
-      // Пересчёт при изменении полей ввода
-      [inputL, inputB, inputGap, inputLead].forEach(inp => {
-        if (inp) inp.addEventListener('input', recalculateAndRender);
+      unitMmBtn.addEventListener('click', () => {
+        if (state.unit === 'mm') return;
+        state.unit = 'mm';
+        lenInput.step = '10';
+        widInput.step = '10';
+        lenInput.value = state.ktpLengthMm;
+        widInput.value = state.ktpWidthMm;
+        unitMmBtn.className = 'px-2.5 py-1 rounded-md text-xs font-bold bg-blue-600 text-white shadow-xs transition cursor-pointer';
+        unitMBtn.className = 'px-2.5 py-1 rounded-md text-xs font-bold text-muted hover:text-main transition cursor-pointer';
       });
 
-      // Переключатель светлой / тёмной темы
-      if (btnTheme) {
-        btnTheme.addEventListener('click', () => {
-          state.theme = state.theme === 'light' ? 'dark' : 'light';
-          document.documentElement.setAttribute('data-theme', state.theme);
-          const label = document.getElementById('theme-label');
-          if (label) label.textContent = state.theme === 'dark' ? 'Светлая тема' : 'Тёмная тема';
-          if (state.currentSolution) renderCADDrawing(state.currentSolution);
-        });
-      }
+      unitMBtn.addEventListener('click', () => {
+        if (state.unit === 'm') return;
+        state.unit = 'm';
+        lenInput.step = '0.05';
+        widInput.step = '0.05';
+        lenInput.value = (state.ktpLengthMm / 1000).toFixed(2);
+        widInput.value = (state.ktpWidthMm / 1000).toFixed(2);
+        unitMBtn.className = 'px-2.5 py-1 rounded-md text-xs font-bold bg-blue-600 text-white shadow-xs transition cursor-pointer';
+        unitMmBtn.className = 'px-2.5 py-1 rounded-md text-xs font-bold text-muted hover:text-main transition cursor-pointer';
+      });
 
-      // Переключатель контура заземления
-      if (toggleGrounding) {
-        toggleGrounding.addEventListener('change', (e) => {
-          state.showGrounding = e.target.checked;
-          const currentIdx = state.selectedVariantIdx;
-          recalculateAndRender();
-          if (state.variants[currentIdx]) {
-            state.selectedVariantIdx = currentIdx;
-            state.currentSolution = state.variants[currentIdx];
-            renderVariantsList();
-            updateStatsAndTable(state.currentSolution);
-            renderCADDrawing(state.currentSolution);
-          }
-        });
-      }
+      // Переключение светлой и тёмной темы
+      themeBtn.addEventListener('click', () => {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', state.theme);
+        themeLabel.textContent = state.theme === 'light' ? 'Тёмная тема' : 'Светлая тема';
+        renderCADDrawing(state.currentSolution);
+      });
 
-      // Управление масштабом и панорамированием SVG
+      // Ввод параметров
+      [lenInput, widInput, gapInput, leadInput].forEach(inp => {
+        inp.addEventListener('input', recalculateAndRender);
+      });
+
+      groundingToggle.addEventListener('change', (e) => {
+        state.showGrounding = e.target.checked;
+        updateStatsAndTables(state.currentSolution);
+        renderCADDrawing(state.currentSolution);
+      });
+
+      // Управление зумом и панорамированием холста
       const viewport = document.getElementById('canvas-viewport');
-      const zoomLabel = document.getElementById('zoom-level');
+      const zoomLevelEl = document.getElementById('zoom-level');
 
-      function updateZoomLabel() {
-        if (zoomLabel) zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
-      }
-
-      document.getElementById('zoom-in')?.addEventListener('click', () => {
-        state.zoom = Math.min(4, state.zoom + 0.2);
-        updateZoomLabel();
+      const applyZoom = (newZoom) => {
+        state.zoom = Math.min(4, Math.max(0.35, newZoom));
+        zoomLevelEl.textContent = `${Math.round(state.zoom * 100)}%`;
         renderCADDrawing(state.currentSolution);
-      });
+      };
 
-      document.getElementById('zoom-out')?.addEventListener('click', () => {
-        state.zoom = Math.max(0.4, state.zoom - 0.2);
-        updateZoomLabel();
-        renderCADDrawing(state.currentSolution);
-      });
-
-      document.getElementById('zoom-reset')?.addEventListener('click', () => {
-        state.zoom = 1;
+      document.getElementById('zoom-in').addEventListener('click', () => applyZoom(state.zoom * 1.2));
+      document.getElementById('zoom-out').addEventListener('click', () => applyZoom(state.zoom / 1.2));
+      document.getElementById('zoom-reset').addEventListener('click', () => {
         state.panX = 0;
         state.panY = 0;
-        updateZoomLabel();
+        applyZoom(1);
+      });
+
+      viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.88;
+        applyZoom(state.zoom * factor);
+      }, { passive: false });
+
+      viewport.addEventListener('mousedown', (e) => {
+        state.isDragging = true;
+        state.dragStartX = e.clientX - state.panX;
+        state.dragStartY = e.clientY - state.panY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!state.isDragging) return;
+        state.panX = e.clientX - state.dragStartX;
+        state.panY = e.clientY - state.dragStartY;
         renderCADDrawing(state.currentSolution);
       });
 
-      if (viewport) {
-        viewport.addEventListener('wheel', (e) => {
-          e.preventDefault();
-          const delta = e.deltaY < 0 ? 0.12 : -0.12;
-          state.zoom = Math.min(4, Math.max(0.4, state.zoom + delta));
-          updateZoomLabel();
-          renderCADDrawing(state.currentSolution);
-        }, { passive: false });
+      window.addEventListener('mouseup', () => {
+        state.isDragging = false;
+      });
 
-        viewport.addEventListener('mousedown', (e) => {
-          state.isDragging = true;
-          state.dragStartX = e.clientX - state.panX;
-          state.dragStartY = e.clientY - state.panY;
-        });
-
-        window.addEventListener('mousemove', (e) => {
-          if (!state.isDragging) return;
-          state.panX = e.clientX - state.dragStartX;
-          state.panY = e.clientY - state.dragStartY;
-          renderCADDrawing(state.currentSolution);
-        });
-
-        window.addEventListener('mouseup', () => {
-          state.isDragging = false;
-        });
-      }
-
-      // Экспорт в DXF
-      document.getElementById('btn-export-dxf')?.addEventListener('click', () => {
+      // Скачивание DXF
+      document.getElementById('btn-export-dxf').addEventListener('click', () => {
         if (!state.currentSolution) return;
-        const dxfContent = generateDXF(state.currentSolution);
-        const blob = new Blob([dxfContent], { type: 'application/dxf' });
+        const dxfText = generateDXF(state.currentSolution);
+        const blob = new Blob([dxfText], { type: 'application/dxf' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `Fundament_KTP_${state.currentSolution.ktpL}x${state.currentSolution.ktpB}.dxf`;
-        document.body.appendChild(a);
+        a.download = `KTP_FBS_${state.currentSolution.ktpL}x${state.currentSolution.ktpB}.dxf`;
         a.click();
-        document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        showToast('Файл .DXF сформирован и загружен');
+        showToast('Файл DXF успешно сформирован и скачан');
       });
 
-      // Копирование полилиний в буфер обмена для AutoCAD (1:50)
-      document.getElementById('btn-copy-acad')?.addEventListener('click', () => {
+      // Копирование скрипта AutoCAD (1:50) в буфер обмена
+      document.getElementById('btn-copy-acad').addEventListener('click', () => {
         if (!state.currentSolution) return;
         const script = generateAutoCADCommandScript(state.currentSolution);
-        copyTextToClipboard(script).then(() => {
-          showToast('Полилинии (1:50) скопированы! В AutoCAD нажмите F2 -> Ctrl+V -> укажите точку вставки');
-        });
+        copyTextToClipboard(
+          script,
+          'Скопировано для AutoCAD (1:50)! В AutoCAD нажмите F2 -> Ctrl+V -> укажите точку вставки мышью'
+        );
       });
 
-      // Копирование обеих компактных спецификаций (4 колонки) для Excel
-      document.getElementById('btn-copy-table')?.addEventListener('click', () => {
+      // Копирование компактных таблиц спецификации в буфер для Excel (со сквозной нумерацией)
+      document.getElementById('btn-copy-table').addEventListener('click', () => {
         if (!state.currentSolution) return;
         const sol = state.currentSolution;
         const fmt = (n, d = 2) => n.toFixed(d).replace('.', ',');
-
-        const rows = [
-          ['1. ФУНДАМЕНТ И ОБВЯЗКА БЛОКОВ ФБС'],
-          ['Поз.', 'Наименование и марка', 'Кол-во', 'Ед. изм.']
-        ];
-
+        const lines = ['1. Спецификация элементов фундамента и обвязки блоков ФБС', 'Поз.\tНаименование и марка\tКол-во\tЕд. изм.'];
         let pos = 1;
         sol.blockSpecList.forEach(item => {
-          rows.push([
-            pos++,
-            item.fullName,
-            item.count,
-            'шт.'
-          ]);
+          lines.push(`${pos++}\t${item.fullName}\t${item.count}\tшт.`);
         });
-
         sol.strappingSpecList.forEach(item => {
-          rows.push([
-            pos++,
-            item.name,
-            fmt(item.qty, 2),
-            item.unit
-          ]);
+          lines.push(`${pos++}\t${item.name}\t${fmt(item.qty, 2)}\t${item.unit}`);
         });
 
         if (state.showGrounding) {
-          rows.push([]);
-          rows.push(['2. КОНТУР ЗАЗЕМЛЕНИЯ КТП']);
-          rows.push(['Поз.', 'Наименование и марка', 'Кол-во', 'Ед. изм.']);
-
-          sol.groundingSpecList.forEach((item, idx) => {
-            rows.push([
-              idx + 1,
-              item.name,
-              fmt(item.qty, 2),
-              item.unit
-            ]);
+          lines.push('', '2. Спецификация материалов для контура заземления КТП', 'Поз.\tНаименование и марка\tКол-во\tЕд. изм.');
+          sol.groundingSpecList.forEach(item => {
+            lines.push(`${pos++}\t${item.name}\t${fmt(item.qty, 2)}\t${item.unit}`);
           });
         }
 
-        const tsv = rows.map(r => r.join('\t')).join('\n');
-        copyTextToClipboard(tsv).then(() => {
-          showToast('Спецификации скопированы в компактном виде (вставьте в Excel через Ctrl+V)');
-        });
+        copyTextToClipboard(lines.join('\n'), 'Обе спецификации скопированы в буфер для вставки в Excel');
       });
 
-      // Первичный расчёт при загрузке
+      // Первичный расчёт и отрисовка при запуске
       recalculateAndRender();
     });
   </script>

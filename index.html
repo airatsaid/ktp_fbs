@@ -1319,9 +1319,8 @@
         const halfBox = 250; // рамка привязки 5 мм в масштабе 1:50
         const formatted = `{\\fISOCPEUR|i1;${str}}`;
         if (align === '_L' || align === '_ML') {
-          // Аккуратное выравнивание по левому краю без растягивания букв по ширине (\pqd;)
-          const compactFormatted = `{\\fISOCPEUR|i1;\\W0.85;${str}}`;
-          cmds.push(`_-MTEXT ${toX(x)},${toY(y - halfBox)} _H 2.5 _J _ML _R ${rotDeg} ${toX(x + boxWidthMm)},${toY(y + halfBox)} ${compactFormatted}`);
+          // Стандартный коэффициент ширины символа (1) без сжатия/растяжения
+          cmds.push(`_-MTEXT ${toX(x)},${toY(y - halfBox)} _H 2.5 _J _ML _R ${rotDeg} ${toX(x + boxWidthMm)},${toY(y + halfBox)} ${formatted}`);
         } else {
           const x1 = toX(x - halfBox), y1 = toY(y - halfBox);
           const x2 = toX(x + halfBox), y2 = toY(y + halfBox);
@@ -1468,10 +1467,10 @@
         addCalloutCad(c.px, c.py, c.elbowX, c.elbowY, c.dir, c.label);
       });
 
-      // Ширины столбцов в мм натуры (в масштабе 1:50 = 15, 130, 25, 20 ед. чертежа -> общая ширина 190 ед.)
+      // Ширины столбцов в мм натуры (в масштабе 1:50 = 15, 146, 25, 20 ед. чертежа -> ширина наименований с запасом под коэффициент 1)
       const tableStartX = (state.showGrounding ? sol.fundL + GROUND_OFFSET + 1400 : sol.fundL + 1100);
       let tableCursorY = (state.showGrounding ? -GROUND_OFFSET : 0);
-      const colWidths = [750, 6500, 1250, 1000];
+      const colWidths = [750, 7300, 1250, 1000];
       const totalTableW = colWidths.reduce((a, b) => a + b, 0);
       const rowH = 380; // 7.6 ед. чертежа на строку при высоте текста 2.5
 

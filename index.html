@@ -51,7 +51,7 @@
       font-family: 'JetBrains Mono', 'ISOCPEUR', monospace;
     }
 
-    /* Чёткие контуры всех карточек и блоков приложения (п.4) */
+    /* Чёткие контуры всех карточек и блоков приложения */
     .app-card {
       background-color: var(--bg-card);
       border: 2px solid var(--border-strong);
@@ -114,7 +114,7 @@
 </head>
 <body class="antialiased min-h-screen flex flex-col">
 
-  <!-- Всплывающее уведомление (замена alert) -->
+  <!-- Всплывающее уведомление -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
     <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border-2 border-blue-500 flex items-center gap-3 text-sm font-medium max-w-md">
       <span id="toast-icon" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
@@ -126,18 +126,15 @@
   <header class="app-card rounded-none border-x-0 border-t-0 sticky top-0 z-30">
     <div class="max-w-[1640px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3.5">
-        <!-- Фирменная иконка приложения (п.1) -->
+        <!-- Фирменная иконка приложения -->
         <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-900 via-blue-700 to-blue-600 text-white flex items-center justify-center shadow-md border-2 border-blue-400/50 shrink-0">
           <svg class="w-7 h-7" viewBox="0 0 64 64" fill="none">
-            <!-- Контур блоков ФБС -->
             <rect x="8" y="12" width="48" height="40" rx="2" stroke="#bfdbfe" stroke-width="3.5" />
             <line x1="20" y1="12" x2="20" y2="52" stroke="#93c5fd" stroke-width="2.5" />
             <line x1="44" y1="12" x2="44" y2="52" stroke="#93c5fd" stroke-width="2.5" />
             <line x1="20" y1="22" x2="44" y2="22" stroke="#93c5fd" stroke-width="2.5" />
             <line x1="20" y1="42" x2="44" y2="42" stroke="#93c5fd" stroke-width="2.5" />
-            <!-- Рама КТП -->
             <rect x="14" y="17" width="36" height="30" stroke="#f87171" stroke-width="4.5" />
-            <!-- Осевой перекрестие -->
             <line x1="32" y1="6" x2="32" y2="58" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.7" />
             <line x1="4" y1="32" x2="60" y2="32" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.7" />
           </svg>
@@ -154,7 +151,6 @@
 
       <!-- Правая часть шапки: переключатель темы и бейдж автора -->
       <div class="flex items-center gap-2.5">
-        <!-- Кнопка переключения светлой и тёмной темы (п.3) -->
         <button type="button" id="btn-theme-toggle" title="Переключить тему оформления" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 border-divider text-xs font-bold text-main hover:border-blue-500 transition cursor-pointer select-none">
           <svg id="icon-sun" class="w-4 h-4 text-amber-500 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
@@ -165,7 +161,6 @@
           <span id="theme-label">Тёмная тема</span>
         </button>
 
-        <!-- Бейдж автора -->
         <div class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white border-2 border-slate-700 text-xs font-bold tracking-wide shadow-sm flex items-center gap-2 select-none">
           <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
           <span>by airatsaid</span>
@@ -188,7 +183,7 @@
             Параметры расчёта
           </h2>
           <!-- Переключатель единиц измерения мм / м -->
-          <div class="inline-flex rounded-xl p-1 border-2 border-divider bg-slate-500/10" role="group">
+          <div class="inline-flex rounded-xl border-2 border-divider bg-slate-500/10 p-0.5">
             <button type="button" id="unit-mm" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-blue-600 text-white shadow-xs transition cursor-pointer">
               мм
             </button>
@@ -241,7 +236,7 @@
             </div>
           </div>
 
-          <!-- Ручной ввод стыковочного шва (п.5 и п.6, по умолчанию 0) -->
+          <!-- Ручной ввод стыковочного шва (по умолчанию 0) -->
           <div>
             <label for="input-joint-gap" class="block text-xs font-bold text-muted mb-1.5">
               Стыковочный шов между блоками
@@ -262,7 +257,7 @@
             </div>
           </div>
 
-          <!-- Блок контура заземления и длины подвода/подъёма (п.9) -->
+          <!-- Блок контура заземления и длины подвода/подъёма -->
           <div class="pt-3.5 border-t-2 border-divider space-y-3.5">
             <label class="flex items-center justify-between cursor-pointer select-none">
               <div>
@@ -275,7 +270,7 @@
               </div>
             </label>
 
-            <!-- Ручной ввод длины подвода/подъёма полосы ЗУ от контура до КТП (п.9, по умолчанию 2.5 м) -->
+            <!-- Ручной ввод длины подвода/подъёма полосы ЗУ от контура до КТП -->
             <div id="ground-lead-wrapper">
               <label for="input-ground-lead" class="block text-xs font-bold text-muted mb-1">
                 Подвод и подъём полосы ЗУ до КТП
@@ -421,13 +416,13 @@
               <span>Скачать DXF (AutoCAD)</span>
             </button>
 
-            <!-- Кнопка «Добавить в буфер для AutoCAD» вместо Скачать SVG (п.2) -->
-            <button type="button" id="btn-copy-acad" title="Скопировать команды построения чертежа в буфер обмена для вставки в командную строку AutoCAD / nanoCAD (Ctrl+V)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white border-2 border-amber-700 text-xs font-bold shadow-xs transition cursor-pointer">
+            <!-- Кнопка «В буфер для AutoCAD (полилинии)» -->
+            <button type="button" id="btn-copy-acad" title="Скопировать замкнутые полилинии (_PLINE) в масштабе 1:50 с ручным указанием точки вставки в AutoCAD (F2 -> Ctrl+V -> клик мышью)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white border-2 border-amber-700 text-xs font-bold shadow-xs transition cursor-pointer">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
               </svg>
-              <span>В буфер для AutoCAD</span>
+              <span>В буфер AutoCAD (1:50)</span>
             </button>
           </div>
         </div>
@@ -443,7 +438,7 @@
         </div>
       </section>
 
-      <!-- Блок спецификации 1: Фундамент и обвязка блоков (п.7) -->
+      <!-- Блок спецификации 1: Фундамент и обвязка блоков -->
       <section class="app-card overflow-hidden">
         <div class="app-card-header px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -487,7 +482,7 @@
         </div>
       </section>
 
-      <!-- Блок спецификации 2: Материалы для контура заземления (п.8 и п.9) -->
+      <!-- Блок спецификации 2: Материалы для контура заземления -->
       <section id="grounding-spec-section" class="app-card overflow-hidden">
         <div class="app-card-header px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -583,8 +578,8 @@
       unit: 'mm',
       ktpLengthMm: 4150,
       ktpWidthMm: 2100,
-      jointGapMm: 0,      // Стыковочный шов по умолчанию 0 мм (п.5 и п.6)
-      groundLeadM: 2.5,   // Подвод и подъём полосы ЗУ до КТП по умолчанию 2.5 м (п.9)
+      jointGapMm: 0,      // Стыковочный шов по умолчанию 0 мм
+      groundLeadM: 2.5,   // Подвод и подъём полосы ЗУ до КТП по умолчанию 2.5 м
       showGrounding: true,
       zoom: 1,
       panX: 0,
@@ -596,7 +591,7 @@
     };
 
     /**
-     * Всплывающее уведомление (замена alert)
+     * Всплывающее уведомление
      */
     function showToast(message) {
       const toast = document.getElementById('toast');
@@ -607,7 +602,7 @@
       clearTimeout(showToast._timer);
       showToast._timer = setTimeout(() => {
         toast.classList.add('translate-y-24', 'opacity-0');
-      }, 3600);
+      }, 4200);
     }
 
     /**
@@ -651,10 +646,7 @@
     }
 
     /**
-     * Оценка кандидата фундамента:
-     * 1) Опирание рамы КТП максимально близко к середине блоков ФБС (идеал: габарит КТП + 400 мм)
-     * 2) Минимальный отступ рамы от наружного края блока не менее 80 мм
-     * 3) Приоритет крупным блокам (меньше стыков, больше ФБС 24.4.6-т)
+     * Оценка кандидата фундамента
      */
     function scoreDimensionCandidate(outerDim, ktpDim, rowInfo) {
       const marginPerSide = (outerDim - ktpDim) / 2;
@@ -894,7 +886,7 @@
       const blocksWeightKg = blockSpecList.reduce((acc, i) => acc + i.totalWeightKg, 0);
       const totalVolume = blockSpecList.reduce((acc, i) => acc + i.totalVolume, 0);
 
-      // 4. Материалы для обвязки блоков ФБС (п.7)
+      // 4. Материалы для обвязки блоков ФБС
       const fundL_m = fundL / 1000;
       const fundB_m = fundB / 1000;
       const perimeterFundM = (fundL_m + fundB_m) * 2;
@@ -932,13 +924,13 @@
       const strappingWeightKg = strappingSpecList.reduce((acc, i) => acc + i.totalWeightKg, 0);
       const fundAndStrappingWeightKg = blocksWeightKg + strappingWeightKg;
 
-      // 5. Материалы для контура заземления (п.8 и п.9)
+      // 5. Материалы для контура заземления
       const groundL = fundL + 2 * GROUND_OFFSET;
       const groundB = fundB + 2 * GROUND_OFFSET;
       const groundL_m = groundL / 1000;
       const groundB_m = groundB / 1000;
 
-      const electrodesLengthM = 3 * 8; // 3 м * 8 шт. = 24 м
+      const electrodesLengthM = 3 * 8;
       const groundStripLengthM = (groundL_m + groundB_m + safeLead) * 2;
 
       const groundingSpecList = [
@@ -1014,7 +1006,6 @@
       document.getElementById('stat-volume').textContent = `${sol.totalVolume.toFixed(2)} м³`;
       document.getElementById('stat-weight').textContent = `${(sol.grandTotalWeightKg / 1000).toFixed(2)} т`;
 
-      // Таблица 1: Блоки ФБС + обвязка блоков (п.7)
       const tbody = document.getElementById('spec-tbody');
       const tfoot = document.getElementById('spec-tfoot');
       tbody.innerHTML = '';
@@ -1036,7 +1027,6 @@
         tbody.appendChild(tr);
       });
 
-      // Строки обвязки блоков ФБС
       sol.strappingSpecList.forEach(item => {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-blue-500/5 transition bg-slate-500/5';
@@ -1065,7 +1055,6 @@
         </tr>
       `;
 
-      // Таблица 2: Контур заземления (п.8 и п.9)
       const groundSection = document.getElementById('grounding-spec-section');
       const groundLeadWrapper = document.getElementById('ground-lead-wrapper');
       if (!state.showGrounding) {
@@ -1111,13 +1100,12 @@
     }
 
     /**
-     * Генерация инженерного SVG-чертежа в стиле AutoCAD (с поддержкой светлой и тёмной темы)
+     * Генерация инженерного SVG-чертежа в стиле AutoCAD
      */
     function renderCADDrawing(sol) {
       const svg = document.getElementById('cad-svg');
       const isDark = state.theme === 'dark';
 
-      // Адаптивные цвета для светлого листа и тёмного Model Space
       const colors = {
         groundStroke: isDark ? '#38bdf8' : '#1d4ed8',
         dimMain: isDark ? '#e2e8f0' : '#0f172a',
@@ -1346,7 +1334,7 @@
         viewportGroup.appendChild(gLayer);
       }
 
-      // СЛОЙ 2: БЛОКИ ФБС (чёткие утолщённые контуры по п.4)
+      // СЛОЙ 2: БЛОКИ ФБС
       const blocksLayer = el('g', { id: 'layer-fbs-blocks' });
 
       sol.placedBlocks.forEach(blk => {
@@ -1615,42 +1603,43 @@
     }
 
     /**
-     * Генерация командного скрипта для прямой вставки в командную строку AutoCAD / nanoCAD (п.2)
+     * Генерация команд построения в виде замкнутых полилиний (_PLINE) в масштабе 1:50 (1/50 = 0.02)
+     * с ручным указанием точки вставки в AutoCAD (базовая точка 0,0 — левый верхний угол фундамента)
      */
     function generateAutoCADCommandScript(sol) {
+      const SCALE = 1 / 50; // Масштаб 1:50 (0.02)
       const cmds = [];
-      const rectCmd = (x, y, w, h) => {
-        const x1 = x.toFixed(1);
-        const y1 = (-y).toFixed(1);
-        const x2 = (x + w).toFixed(1);
-        const y2 = (-(y + h)).toFixed(1);
-        cmds.push(`_RECTANG ${x1},${y1} ${x2},${y2}`);
+
+      // Замкнутая 2D-полилиния через 5 точек в масштабе 1:50
+      const addClosedPolyline = (x, y, w, h) => {
+        const x1 = (x * SCALE).toFixed(3);
+        const y1 = (-y * SCALE).toFixed(3);
+        const x2 = ((x + w) * SCALE).toFixed(3);
+        const y2 = (-(y + h) * SCALE).toFixed(3);
+        cmds.push(`_PLINE\n${x1},${y1}\n${x2},${y1}\n${x2},${y2}\n${x1},${y2}\n${x1},${y1}\n`);
       };
 
-      // Отключаем привязку объектов (OSMODE 0), чтобы при вставке координаты не съезжали
-      cmds.push('_OSMODE 0');
+      // Сброс активных команд (Esc Esc) и отключение объектных привязок на время отрисовки
+      cmds.push('\x1B\x1B_OSMODE 0');
 
-      // Слой блоков ФБС (пурпурный, цвет 6)
-      cmds.push('_-LAYER _M FUND_FBS _C 6 FUND_FBS ');
+      // 1. Блоки ФБС
       sol.placedBlocks.forEach(blk => {
-        rectCmd(blk.x, blk.y, blk.w, blk.h);
+        addClosedPolyline(blk.x, blk.y, blk.w, blk.h);
       });
 
-      // Слой наружного контура фундамента (белый/чёрный, цвет 7)
-      cmds.push('_-LAYER _M FUND_OUTLINE _C 7 FUND_OUTLINE ');
-      rectCmd(0, 0, sol.fundL, sol.fundB);
+      // 2. Контур рамы КТП
+      addClosedPolyline(sol.ktpX, sol.ktpY, sol.ktpL, sol.ktpB);
 
-      // Слой рамы КТП (красный, цвет 1)
-      cmds.push('_-LAYER _M KTP_FRAME _C 1 KTP_FRAME ');
-      rectCmd(sol.ktpX, sol.ktpY, sol.ktpL, sol.ktpB);
-
-      // Слой контура заземления (синий, цвет 5)
+      // 3. Контур заземления
       if (state.showGrounding) {
-        cmds.push('_-LAYER _M GROUNDING _C 5 GROUNDING ');
-        rectCmd(-GROUND_OFFSET, -GROUND_OFFSET, sol.groundL, sol.groundB);
+        addClosedPolyline(-GROUND_OFFSET, -GROUND_OFFSET, sol.groundL, sol.groundB);
       }
 
-      cmds.push('_ZOOM _E');
+      // Выделяем все построенные объекты (Last / Previous) и запускаем перенос (_MOVE)
+      // от базовой точки 0,0 с паузой (\) для ручного клика точки вставки на чертеже
+      cmds.push('_SELECT _ALL\n');
+      cmds.push('_MOVE _P\n\n0,0\n\\');
+
       return cmds.join('\n') + '\n';
     }
 
@@ -1719,7 +1708,7 @@
       const toggleGrounding = document.getElementById('toggle-grounding');
       const btnThemeToggle = document.getElementById('btn-theme-toggle');
 
-      // Переключение светлой и тёмной темы (п.3)
+      // Переключение светлой и тёмной темы
       btnThemeToggle.addEventListener('click', () => {
         const htmlEl = document.documentElement;
         const isDark = htmlEl.classList.toggle('dark');
@@ -1771,8 +1760,8 @@
         recalculateAndRender();
       }
 
-      btnUnitMm.addEventListener('click', () => setUnit('mm'));
-      btnUnitM.addEventListener('click', () => setUnit('m'));
+      if (btnUnitMm) btnUnitMm.addEventListener('click', () => setUnit('mm'));
+      if (btnUnitM) btnUnitM.addEventListener('click', () => setUnit('m'));
 
       // Переключатель контура заземления
       toggleGrounding.addEventListener('change', (e) => {
@@ -1851,16 +1840,16 @@
         showToast('Файл DXF (AutoCAD R12) успешно сохранён');
       });
 
-      // Кнопка «В буфер для AutoCAD» (п.2)
+      // Кнопка «В буфер AutoCAD (1:50)»
       document.getElementById('btn-copy-acad').addEventListener('click', () => {
         if (!state.currentSolution) return;
         const acadScript = generateAutoCADCommandScript(state.currentSolution);
         copyTextToClipboard(acadScript).then(() => {
-          showToast('Скопировано! Кликните в командную строку AutoCAD и нажмите Ctrl+V');
+          showToast('Скопировано (М 1:50)! В AutoCAD нажмите F2 -> Ctrl+V -> укажите точку вставки');
         });
       });
 
-      // Копирование обеих спецификаций для Excel (п.7 и п.8)
+      // Копирование обеих спецификаций для Excel
       document.getElementById('btn-copy-table').addEventListener('click', () => {
         if (!state.currentSolution) return;
         const sol = state.currentSolution;

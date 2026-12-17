@@ -8,6 +8,13 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231e3a8a'/%3E%3Crect x='5' y='7' width='22' height='18' rx='2' fill='none' stroke='%2338bdf8' stroke-width='2.5'/%3E%3Crect x='9' y='11' width='14' height='10' fill='none' stroke='%23f87171' stroke-width='2'/%3E%3Cline x1='16' y1='7' x2='16' y2='11' stroke='%2338bdf8' stroke-width='2'/%3E%3Cline x1='16' y1='21' x2='16' y2='25' stroke='%2338bdf8' stroke-width='2'/%3E%3C/svg%3E" />
   <!-- Подключение Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    try {
+      const savedTheme = localStorage.getItem('ktp-fbs-theme');
+      const initialTheme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', initialTheme);
+    } catch (e) {}
+  </script>
   <!-- Подключение шрифтов Inter и JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -144,6 +151,54 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #64748b;
     }
+  
+
+    /* shadcn/ui-inspired dashboard layer */
+    :root[data-theme="light"] {
+      --bg-page: #f8fafc; --bg-card: #ffffff; --bg-card-header: #ffffff;
+      --bg-card-sub: #f8fafc; --bg-input: #ffffff; --text-main: #09090b;
+      --text-muted: #52525b; --text-faint: #71717a; --border-strong: #e4e4e7;
+      --border-medium: #e4e4e7; --cad-bg: #ffffff;
+      --cad-grid: rgba(113, 113, 122, 0.13); --card-shadow: 0 1px 2px rgba(9,9,11,.04);
+      --ui-primary: #2563eb; --ui-focus: rgba(37,99,235,.2);
+    }
+    :root[data-theme="dark"] {
+      --bg-page: #09090b; --bg-card: #111113; --bg-card-header: #111113;
+      --bg-card-sub: #18181b; --bg-input: #09090b; --text-main: #fafafa;
+      --text-muted: #a1a1aa; --text-faint: #71717a; --border-strong: #27272a;
+      --border-medium: #27272a; --cad-bg: #0c0c0f;
+      --cad-grid: rgba(161,161,170,.1); --card-shadow: 0 1px 2px rgba(0,0,0,.18);
+      --ui-primary: #3b82f6; --ui-focus: rgba(59,130,246,.24);
+    }
+    html { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+    body { font-family: Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing: -.01em; }
+    .app-card { border: 1px solid var(--border-strong); border-radius: .75rem; box-shadow: var(--card-shadow); }
+    .app-card-header { border-bottom: 1px solid var(--border-medium); }
+    .app-stat-box { border: 1px solid var(--border-medium); border-radius: .625rem; }
+    .app-input { border: 1px solid var(--border-medium); border-radius: .5rem; min-height: 2.625rem; font-weight: 600; transition: border-color .15s,box-shadow .15s,background-color .15s; }
+    .app-input:focus { border-color: var(--ui-primary) !important; box-shadow: 0 0 0 3px var(--ui-focus); }
+    button { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible,input:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+    .variant-card { border: 1px solid var(--border-medium); border-radius: .625rem; background: var(--bg-card); }
+    .variant-card:hover { border-color: #a1a1aa; }
+    .variant-card.active { border-color: var(--ui-primary); background: color-mix(in srgb,var(--ui-primary) 7%,var(--bg-card)); box-shadow: 0 0 0 1px var(--ui-primary); }
+    table { border-collapse: separate; border-spacing: 0; }
+    thead th { font-weight: 600; }
+    tbody tr:last-child td { border-bottom: 0; }
+    #canvas-viewport { min-height: 360px; touch-action: none; }
+    @media (max-width: 640px) {
+      body { font-size: 14px; }
+      header h1 { max-width: 24rem; font-size: .95rem; }
+      header p { max-width: 25rem; line-height: 1.4; }
+      main { gap: .875rem !important; padding: .875rem !important; }
+      main aside,main > div { gap: .875rem !important; }
+      main section.app-card { border-radius: .625rem; }
+      #canvas-viewport { height: min(68vh,480px) !important; min-height: 320px; }
+      #btn-copy-acad span { max-width: 9rem; white-space: normal; line-height: 1.2; }
+      .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+    }
+    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -320,7 +375,7 @@
     </aside>
 
     <!-- ЦЕНТРАЛЬНАЯ КОЛОНКА: Инженерный чертёж SVG -->
-    <div class="lg:col-span-8 xl:col-span-5 flex flex-col gap-5">
+    <div class="lg:col-span-8 xl:col-span-6 flex flex-col gap-5">
 
       <!-- Блок чертежа -->
       <section class="app-card overflow-hidden flex flex-col">
@@ -384,7 +439,7 @@
     </div>
 
     <!-- ПРАВАЯ КОЛОНКА: Компактные таблицы спецификаций (4 колонки) -->
-    <aside class="lg:col-span-12 xl:col-span-4 flex flex-col gap-5">
+    <aside class="lg:col-span-12 xl:col-span-3 flex flex-col gap-5">
 
       <!-- Блок спецификации 1: Фундамент и обвязка блоков -->
       <section class="app-card overflow-hidden">
@@ -1776,9 +1831,13 @@
       });
 
       // Переключение светлой и тёмной темы
+      state.theme = document.documentElement.getAttribute('data-theme') || state.theme;
+      themeLabel.textContent = state.theme === 'light' ? 'Тёмная тема' : 'Светлая тема';
+
       themeBtn.addEventListener('click', () => {
         state.theme = state.theme === 'light' ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', state.theme);
+        try { localStorage.setItem('ktp-fbs-theme', state.theme); } catch (e) {}
         themeLabel.textContent = state.theme === 'light' ? 'Тёмная тема' : 'Светлая тема';
         renderCADDrawing(state.currentSolution);
       });

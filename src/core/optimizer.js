@@ -75,7 +75,7 @@ export function generateAllFoundationVariants(ktpL, ktpB, gap, leadM, addCenterS
       combosL_sym.forEach(rL => {
         combosB_sym.forEach(rB => {
           const sol = buildLayoutSolution(ktpL, ktpB, gap, leadM, 'symmetric', rL, rB, addCenterSupport);
-          if (sol.marginL >= 60 && sol.marginB >= 60 && sol.marginL <= 550 && sol.marginB <= 550) {
+          if (sol && sol.marginL >= 60 && sol.marginB >= 60 && sol.marginL <= 550 && sol.marginB <= 550) {
             rawVariants.push(sol);
           }
         });

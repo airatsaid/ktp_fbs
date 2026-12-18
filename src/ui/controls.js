@@ -28,7 +28,7 @@ export function renderVariantsList() {
             <span class="text-[11px] font-bold cad-font text-blue-600">${v.fundL}×${v.fundB}</span>
           </div>
           <div class="text-[11px] font-semibold text-muted mb-1">${v.summaryText} (${v.totalBlocks} шт.)</div>
-          ${v.centerSupport ? `<div class="text-[10px] font-semibold text-emerald-600 mb-1">Средняя опора: ${v.centerSupport.code}, зазоры ${Math.round(v.centerSupport.clearance)} мм</div>` : ''}
+          ${v.centerSupport ? `<div class="text-[10px] font-semibold text-emerald-600 mb-1">Средняя опора: ${v.centerSupport.blocks.map(block => block.code).join(" + ")}; зазоры ${Math.round(v.centerSupport.clearance)} мм</div>` : ''}
           <div class="flex items-center justify-between text-[10px] text-faint">
             <span>${v.schemeLabel}</span>
             <span>Свес: ${Math.round(v.marginL)} / ${Math.round(v.marginB)} мм</span>

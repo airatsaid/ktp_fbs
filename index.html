@@ -619,7 +619,8 @@
       jointGapMm: 0,
       groundLeadM: 2.5,
       showGrounding: true,
-      theme: 'light',
+      // Синхронизируем состояние JS с темой, установленной ранним скриптом в <head>.
+      theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
       zoom: 1,
       panX: 0,
       panY: 0,
@@ -1858,6 +1859,9 @@
       const themeBtn = document.getElementById('btn-theme-toggle');
       const themeLabel = document.getElementById('theme-label');
 
+      // Подпись кнопки показывает тему, на которую произойдёт переключение.
+      themeLabel.textContent = state.theme === 'light' ? 'Тёмная тема' : 'Светлая тема';
+
       // Переключение единиц измерения (мм / м)
       unitMmBtn.addEventListener('click', () => {
         if (state.unit === 'mm') return;
@@ -1886,6 +1890,7 @@
         state.theme = state.theme === 'light' ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', state.theme);
         themeLabel.textContent = state.theme === 'light' ? 'Тёмная тема' : 'Светлая тема';
+        try { localStorage.setItem('ktp-fbs-theme', state.theme); } catch (e) {}
         renderCADDrawing(state.currentSolution);
       });
 

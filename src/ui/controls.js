@@ -150,7 +150,9 @@ export function recalculateAndRender() {
         state.groundLeadM
       );
       state.selectedVariantIdx = 0;
-      state.currentSolution = state.variants[0];\n      const resultValidation = validateSolution(state.currentSolution);\n      if (!resultValidation.valid) { showToast(resultValidation.errors[0]); return; }
+      state.currentSolution = state.variants[0];
+      const resultValidation = validateSolution(state.currentSolution);
+      if (!resultValidation.valid) { showToast(resultValidation.errors[0]); return; }
 
       renderVariantsList();
       updateStatsAndTables(state.currentSolution);

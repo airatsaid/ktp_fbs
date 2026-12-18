@@ -5,6 +5,7 @@ export const state = {
       jointGapMm: 0,
       groundLeadM: 2.5,
       showGrounding: true,
+      addCenterSupport: false,
       // Синхронизируем состояние JS с темой, установленной ранним скриптом в <head>.
       theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
       zoom: 1,

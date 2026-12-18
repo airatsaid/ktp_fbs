@@ -131,40 +131,86 @@ export function buildLayoutSolution(ktpL, ktpB, gap, leadM, schemeType, rowLInfo
         });
       }
 
-      // Дополнительная средняя опора располагается вдоль большей стороны КТП.
-      // Между торцами опорного блока и внутренними гранями наружных рядов
-      // оставляем не менее 500 мм с каждой стороны для кабельных перемычек.
+      // Дополнительная средняя опора: подбираем непрерывный ряд из одного
+      // или нескольких блоков, максимально используя доступную длину при
+      // обязательном свободном промежутке не менее 500 мм с каждого торца.
       let centerSupport = null;
       if (addCenterSupport) {
         const horizontal = ktpL >= ktpB;
         const clearSpan = (horizontal ? fundL : fundB) - 2 * BLOCK_WIDTH;
-        const supportBlock = [...BLOCK_TYPES]
-          .sort((a, b) => b.length - a.length)
-          .find(block => clearSpan - block.length >= 1000);
-        if (!supportBlock) return null;
+        const maxSupportSpan = clearSpan - 1000;
+        const maxBlocks = 8;
+        let bestCombo = null;
 
-        const clearance = (clearSpan - supportBlock.length) / 2;
-        const support = {
-          ...supportBlock,
-          x: horizontal ? BLOCK_WIDTH + clearance : (fundL - BLOCK_WIDTH) / 2,
-          y: horizontal ? (fundB - BLOCK_WIDTH) / 2 : BLOCK_WIDTH + clearance,
-          w: horizontal ? supportBlock.length : BLOCK_WIDTH,
-          h: horizontal ? BLOCK_WIDTH : supportBlock.length,
-          orientation: horizontal ? 'horizontal' : 'vertical',
-          isCenterSupport: true
-        };
-        placedBlocks.push(support);
+        function searchSupport(startIdx, combo, sum) {
+          if (combo.length > 0) {
+            const totalSpan = sum + (combo.length - 1) * gap;
+            if (totalSpan <= maxSupportSpan) {
+              const candidate = {
+                combo: [...combo],
+                span: totalSpan,
+                count24: combo.filter(block => block.id === "fbs24").length,
+                count12: combo.filter(block => block.id === "fbs12").length
+              };
+              if (
+                !bestCombo ||
+                candidate.span > bestCombo.span ||
+                (candidate.span === bestCombo.span && candidate.count24 > bestCombo.count24) ||
+                (candidate.span === bestCombo.span && candidate.count24 === bestCombo.count24 && candidate.combo.length < bestCombo.combo.length)
+              ) bestCombo = candidate;
+            }
+            if (combo.length >= maxBlocks || totalSpan >= maxSupportSpan) return;
+          }
+          for (let i = startIdx; i < BLOCK_TYPES.length; i++) {
+            combo.push(BLOCK_TYPES[i]);
+            searchSupport(i, combo, sum + BLOCK_TYPES[i].length);
+            combo.pop();
+          }
+        }
+
+        searchSupport(0, [], 0);
+        if (!bestCombo) return null;
+
+        const clearance = (clearSpan - bestCombo.span) / 2;
+        const supportStart = BLOCK_WIDTH + clearance;
+        const supportBlocks = [];
+        let offset = supportStart;
+        bestCombo.combo.forEach((block, index) => {
+          const placed = {
+            ...block,
+            x: horizontal ? offset : (fundL - BLOCK_WIDTH) / 2,
+            y: horizontal ? (fundB - BLOCK_WIDTH) / 2 : offset,
+            w: horizontal ? block.length : BLOCK_WIDTH,
+            h: horizontal ? BLOCK_WIDTH : block.length,
+            orientation: horizontal ? "horizontal" : "vertical",
+            isCenterSupport: true,
+            centerSupportIndex: index + 1
+          };
+          placedBlocks.push(placed);
+          supportBlocks.push(placed);
+          offset += block.length + gap;
+        });
+
         centerSupport = {
-          id: supportBlock.id,
-          code: supportBlock.code,
-          length: supportBlock.length,
-          orientation: support.orientation,
-          x: support.x,
-          y: support.y,
-          w: support.w,
-          h: support.h,
+          blocks: supportBlocks.map(block => ({
+            id: block.id,
+            code: block.code,
+            length: block.length,
+            x: block.x,
+            y: block.y,
+            w: block.w,
+            h: block.h
+          })),
+          blockCount: supportBlocks.length,
+          totalLength: bestCombo.span,
+          start: supportStart,
+          end: supportStart + bestCombo.span,
           clearance,
-          axis: horizontal ? 'horizontal' : 'vertical'
+          axis: horizontal ? "horizontal" : "vertical",
+          x: horizontal ? supportStart : (fundL - BLOCK_WIDTH) / 2,
+          y: horizontal ? (fundB - BLOCK_WIDTH) / 2 : supportStart,
+          w: horizontal ? bestCombo.span : BLOCK_WIDTH,
+          h: horizontal ? BLOCK_WIDTH : bestCombo.span
         };
       }
 

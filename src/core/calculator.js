@@ -139,7 +139,7 @@ export function buildLayoutSolution(ktpL, ktpB, gap, leadM, schemeType, rowLInfo
         const horizontal = ktpL >= ktpB;
         const clearSpan = (horizontal ? fundL : fundB) - 2 * BLOCK_WIDTH;
         const maxSupportSpan = clearSpan - 1000;
-        const maxBlocks = 8;
+        const maxBlocks = 20;
         let bestCombo = null;
 
         function searchSupport(startIdx, combo, sum) {

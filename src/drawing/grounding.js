@@ -17,5 +17,5 @@ export function renderGroundingSvg(sol, colors, drawDimHorizontal) {
   parts.push(`<line x1="${gx + gw}" y1="${leadY2}" x2="${sol.ktpX + sol.ktpL}" y2="${leadY2}" stroke="${colors.groundStroke}" stroke-width="16" />`);
   parts.push(`<circle cx="${gx + gw}" cy="${leadY2}" r="28" fill="${colors.groundStroke}" />`);
   parts.push(drawDimHorizontal(gx, 0, gy + 260, `${GROUND_OFFSET} мм`, colors.dimLine));
-  return parts.join("\\n");
+  return parts.join("\n");
 }

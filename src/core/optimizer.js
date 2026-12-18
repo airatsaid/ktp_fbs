@@ -44,7 +44,7 @@ export function scoreDimensionCandidate(outerDim, ktpDim, rowInfo) {
       return penaltyOutOfBounds + centerOffset - priorityBonus;
     }
 
-export function generateAllFoundationVariants(ktpL, ktpB, gap, leadM) {
+export function generateAllFoundationVariants(ktpL, ktpB, gap, leadM, addCenterSupport = false) {
       const minSpanL_sym = Math.max(880, ktpL - 650);
       const maxSpanL_sym = ktpL + 600;
       const minSpanB_sym = Math.max(880, ktpB + 120);
@@ -65,8 +65,8 @@ export function generateAllFoundationVariants(ktpL, ktpB, gap, leadM) {
 
       combosL_win.forEach(rL => {
         combosB_win.forEach(rB => {
-          const sol = buildLayoutSolution(ktpL, ktpB, gap, leadM, 'windmill', rL, rB);
-          if (sol.marginL >= 60 && sol.marginB >= 60 && sol.marginL <= 550 && sol.marginB <= 550) {
+          const sol = buildLayoutSolution(ktpL, ktpB, gap, leadM, 'windmill', rL, rB, addCenterSupport);
+          if (sol && sol.marginL >= 60 && sol.marginB >= 60 && sol.marginL <= 550 && sol.marginB <= 550) {
             rawVariants.push(sol);
           }
         });
@@ -74,7 +74,7 @@ export function generateAllFoundationVariants(ktpL, ktpB, gap, leadM) {
 
       combosL_sym.forEach(rL => {
         combosB_sym.forEach(rB => {
-          const sol = buildLayoutSolution(ktpL, ktpB, gap, leadM, 'symmetric', rL, rB);
+          const sol = buildLayoutSolution(ktpL, ktpB, gap, leadM, 'symmetric', rL, rB, addCenterSupport);
           if (sol.marginL >= 60 && sol.marginB >= 60 && sol.marginL <= 550 && sol.marginB <= 550) {
             rawVariants.push(sol);
           }
@@ -94,7 +94,7 @@ export function generateAllFoundationVariants(ktpL, ktpB, gap, leadM) {
         if (uniqueVariants.length >= 6) break;
       }
 
-      if (uniqueVariants.length === 0) {
+      if (uniqueVariants.length === 0 && !addCenterSupport) {
         const fallbackL = combosL_win[0] || { combo: [BLOCK_TYPES[0], BLOCK_TYPES[0]], span: 4760, blockCount: 2, count24: 2, count12: 0 };
         const fallbackB = combosB_win[0] || { combo: [BLOCK_TYPES[0]], span: 2380, blockCount: 1, count24: 1, count12: 0 };
         uniqueVariants.push(buildLayoutSolution(ktpL, ktpB, gap, leadM, 'windmill', fallbackL, fallbackB));

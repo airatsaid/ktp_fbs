@@ -185,16 +185,69 @@
     thead th { font-weight: 600; }
     tbody tr:last-child td { border-bottom: 0; }
     #canvas-viewport { min-height: 360px; touch-action: none; }
+    /* Адаптация планшетов и смартфонов */
+    @media (max-width: 1023px) {
+      main { max-width: 900px; }
+    }
     @media (max-width: 640px) {
+      html { -webkit-text-size-adjust: 100%; }
       body { font-size: 14px; }
-      header h1 { max-width: 24rem; font-size: .95rem; }
-      header p { max-width: 25rem; line-height: 1.4; }
-      main { gap: .875rem !important; padding: .875rem !important; }
-      main aside,main > div { gap: .875rem !important; }
-      main section.app-card { border-radius: .625rem; }
-      #canvas-viewport { height: min(68vh,480px) !important; min-height: 320px; }
-      #btn-copy-acad span { max-width: 9rem; white-space: normal; line-height: 1.2; }
-      .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+      header { position: relative !important; }
+      header > div {
+        padding: .75rem .875rem !important;
+        align-items: flex-start !important;
+        gap: .75rem !important;
+      }
+      header > div > div:first-child { min-width: 0; gap: .625rem !important; }
+      header h1 { max-width: none; font-size: .9rem; line-height: 1.3; }
+      header p { max-width: none; font-size: .68rem; line-height: 1.35; margin-top: .2rem; }
+      header .w-10 { width: 2.25rem; height: 2.25rem; }
+      header > div > div:last-child { flex-wrap: wrap; justify-content: flex-end; gap: .4rem !important; }
+      header #btn-theme-toggle { min-height: 40px; padding: .45rem .6rem; }
+      header > div > div:last-child > span { display: none; }
+      main {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: .875rem !important;
+        padding: .75rem !important;
+      }
+      main > aside, main > div { width: 100%; gap: .875rem !important; }
+      main section.app-card { width: 100%; border-radius: .625rem; }
+      main section.app-card.p-5 { padding: .875rem !important; }
+      main section.app-card > .app-card-header { padding: .75rem !important; }
+      main .grid.grid-cols-2 { gap: .625rem !important; }
+      .app-input { min-height: 44px; padding: .65rem .7rem !important; font-size: 16px !important; }
+      button { min-height: 40px; }
+      .variant-card { padding: .75rem !important; }
+      #variants-list { max-height: 280px; }
+      #canvas-viewport {
+        height: 58vh !important;
+        min-height: 300px;
+        max-height: 440px;
+        touch-action: pan-x pan-y;
+      }
+      #canvas-viewport > div { font-size: 10px; }
+      #canvas-viewport svg { max-width: 100%; }
+      .app-card-header > div { min-width: 0; }
+      .app-card-header > div.flex { flex-wrap: wrap; }
+      #btn-copy-acad span { max-width: 7rem; white-space: normal; line-height: 1.2; }
+      #btn-export-dxf, #btn-copy-acad, #btn-copy-table { min-height: 42px; }
+      .overflow-x-auto {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      #spec-table, #ground-table { min-width: 440px; }
+      #stat-fund-dims, #stat-margin, #stat-total-weight { overflow-wrap: anywhere; font-size: .72rem; }
+      .app-stat-box { min-width: 0; }
+    }
+    @media (max-width: 380px) {
+      header h1 { font-size: .82rem; }
+      header p { display: none; }
+      main { padding: .5rem !important; }
+      main section.app-card.p-5 { padding: .7rem !important; }
+      #canvas-viewport { min-height: 270px; height: 52vh !important; }
+      #spec-table, #ground-table { min-width: 410px; }
     }
     @media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
   </style>
@@ -429,7 +482,7 @@
 
           <!-- Подсказка навигации в углу холста -->
           <div class="app-stat-box absolute bottom-3 left-3 px-2.5 py-1 text-[11px] font-medium text-muted pointer-events-none opacity-90">
-            Колёсико мыши — масштаб • Перетаскивание — панорамирование
+            Масштаб — кнопками • Перетаскивание — панорамирование
           </div>
         </div>
       </section>
@@ -1871,22 +1924,26 @@
         applyZoom(state.zoom * factor);
       }, { passive: false });
 
-      viewport.addEventListener('mousedown', (e) => {
+      // Pointer Events обеспечивают панорамирование мышью и касанием на мобильных устройствах.
+      viewport.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         state.isDragging = true;
         state.dragStartX = e.clientX - state.panX;
         state.dragStartY = e.clientY - state.panY;
+        viewport.setPointerCapture(e.pointerId);
       });
 
-      window.addEventListener('mousemove', (e) => {
+      viewport.addEventListener('pointermove', (e) => {
         if (!state.isDragging) return;
         state.panX = e.clientX - state.dragStartX;
         state.panY = e.clientY - state.dragStartY;
         renderCADDrawing(state.currentSolution);
       });
 
-      window.addEventListener('mouseup', () => {
-        state.isDragging = false;
-      });
+      const stopDragging = () => { state.isDragging = false; };
+      viewport.addEventListener('pointerup', stopDragging);
+      viewport.addEventListener('pointercancel', stopDragging);
+      viewport.addEventListener('lostpointercapture', stopDragging);
 
       // Скачивание DXF
       document.getElementById('btn-export-dxf').addEventListener('click', () => {

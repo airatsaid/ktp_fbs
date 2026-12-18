@@ -24,8 +24,8 @@ export function renderBlockSectionsSvg(placedBlocks, colors) {
       const cx = blk.x + blk.w / 2, cy = blk.y + blk.h / 2;
       parts.push(`<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 ${cx} ${cy})" fill="${colors.blockStroke}" font-family="JetBrains Mono, monospace" font-style="italic" font-size="95" font-weight="700">${blk.length}</text>`);
     }
-    return parts.join("\\n");
-  }).join("\\n");
+    return parts.join("\n");
+  }).join("\n");
 }
 
 export function renderFoundationOutlineSvg(sol, colors) {

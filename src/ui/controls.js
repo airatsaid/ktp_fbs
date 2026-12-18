@@ -28,6 +28,7 @@ export function renderVariantsList() {
             <span class="text-[11px] font-bold cad-font text-blue-600">${v.fundL}×${v.fundB}</span>
           </div>
           <div class="text-[11px] font-semibold text-muted mb-1">${v.summaryText} (${v.totalBlocks} шт.)</div>
+          ${v.centerSupport ? `<div class="text-[10px] font-semibold text-emerald-600 mb-1">Средняя опора: ${v.centerSupport.code}, зазоры ${Math.round(v.centerSupport.clearance)} мм</div>` : ''}
           <div class="flex items-center justify-between text-[10px] text-faint">
             <span>${v.schemeLabel}</span>
             <span>Свес: ${Math.round(v.marginL)} / ${Math.round(v.marginB)} мм</span>
@@ -166,8 +167,16 @@ export function recalculateAndRender() {
         state.ktpLengthMm,
         state.ktpWidthMm,
         state.jointGapMm,
-        state.groundLeadM
+        state.groundLeadM,
+        state.addCenterSupport
       );
+      if (state.variants.length === 0) {
+        state.selectedVariantIdx = 0;
+        state.currentSolution = null;
+        renderVariantsList();
+        showToast('Не найден блок средней опоры с зазорами не менее 500 мм. Увеличьте габарит КТП или отключите среднюю опору.');
+        return;
+      }
       state.selectedVariantIdx = 0;
       state.currentSolution = state.variants[0];
       const resultValidation = validateSolution(state.currentSolution);
@@ -198,6 +207,7 @@ export function initializeControls() {
       const unitMmBtn = document.getElementById('unit-mm');
       const unitMBtn = document.getElementById('unit-m');
       const groundingToggle = document.getElementById('toggle-grounding');
+      const centerSupportToggle = document.getElementById('toggle-center-support');
       const themeBtn = document.getElementById('btn-theme-toggle');
       const themeLabel = document.getElementById('theme-label');
 
@@ -232,6 +242,11 @@ export function initializeControls() {
       // Ввод параметров
       [lenInput, widInput, gapInput, leadInput].forEach(inp => {
         inp.addEventListener('input', recalculateAndRender);
+      });
+
+      centerSupportToggle.addEventListener('change', (e) => {
+        state.addCenterSupport = e.target.checked;
+        recalculateAndRender();
       });
 
       groundingToggle.addEventListener('change', (e) => {

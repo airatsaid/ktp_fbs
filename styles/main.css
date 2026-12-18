@@ -1,0 +1,229 @@
+/* Переменные светлой и тёмной тем */
+    :root[data-theme="light"] {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-card-header: #f8fafc;
+      --bg-card-sub: #f8fafc;
+      --bg-input: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-faint: #64748b;
+      --border-strong: #94a3b8;
+      --border-medium: #cbd5e1;
+      --cad-bg: #ffffff;
+      --cad-grid: rgba(148, 163, 184, 0.22);
+      --card-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+
+    :root[data-theme="dark"] {
+      --bg-page: #0b1120;
+      --bg-card: #111827;
+      --bg-card-header: #1e293b;
+      --bg-card-sub: #172033;
+      --bg-input: #0f172a;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --text-faint: #94a3b8;
+      --border-strong: #475569;
+      --border-medium: #334155;
+      --cad-bg: #0f172a;
+      --cad-grid: rgba(56, 189, 248, 0.12);
+      --card-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .cad-font {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .text-main {
+      color: var(--text-main);
+    }
+
+    .text-muted {
+      color: var(--text-muted);
+    }
+
+    .text-faint {
+      color: var(--text-faint);
+    }
+
+    .border-divider {
+      border-color: var(--border-medium);
+    }
+
+    /* Карточки с чёткими контурами */
+    .app-card {
+      background-color: var(--bg-card);
+      border: 2px solid var(--border-strong);
+      border-radius: 0.85rem;
+      box-shadow: var(--card-shadow);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .app-card-header {
+      background-color: var(--bg-card-header);
+      border-bottom: 2px solid var(--border-medium);
+    }
+
+    .app-stat-box {
+      background-color: var(--bg-card-sub);
+      border: 1.5px solid var(--border-medium);
+      border-radius: 0.65rem;
+    }
+
+    .app-input {
+      background-color: var(--bg-input);
+      border: 2px solid var(--border-medium);
+      border-radius: 0.65rem;
+      color: var(--text-main);
+    }
+
+    /* Инженерная сетка на фоне области чертежа */
+    .cad-grid-bg {
+      background-color: var(--cad-bg);
+      background-image:
+        linear-gradient(to right, var(--cad-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--cad-grid) 1px, transparent 1px);
+      background-size: 24px 24px;
+      transition: background-color 0.2s ease;
+    }
+
+    /* Карточки вариантов раскладки */
+    .variant-card {
+      background-color: var(--bg-card-sub);
+      border: 2px solid var(--border-medium);
+      border-radius: 0.75rem;
+      transition: all 0.18s ease;
+    }
+
+    .variant-card:hover {
+      border-color: #3b82f6;
+    }
+
+    .variant-card.active {
+      background-color: rgba(37, 99, 235, 0.12);
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
+    }
+
+    /* Стилизация скроллбаров */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+    /* shadcn/ui-inspired dashboard layer */
+    :root[data-theme="light"] {
+      --bg-page: #f8fafc; --bg-card: #ffffff; --bg-card-header: #ffffff;
+      --bg-card-sub: #f8fafc; --bg-input: #ffffff; --text-main: #09090b;
+      --text-muted: #52525b; --text-faint: #71717a; --border-strong: #e4e4e7;
+      --border-medium: #e4e4e7; --cad-bg: #ffffff;
+      --cad-grid: rgba(113, 113, 122, 0.13); --card-shadow: 0 1px 2px rgba(9,9,11,.04);
+      --ui-primary: #2563eb; --ui-focus: rgba(37,99,235,.2);
+    }
+    :root[data-theme="dark"] {
+      --bg-page: #09090b; --bg-card: #111113; --bg-card-header: #111113;
+      --bg-card-sub: #18181b; --bg-input: #09090b; --text-main: #fafafa;
+      --text-muted: #a1a1aa; --text-faint: #71717a; --border-strong: #27272a;
+      --border-medium: #27272a; --cad-bg: #0c0c0f;
+      --cad-grid: rgba(161,161,170,.1); --card-shadow: 0 1px 2px rgba(0,0,0,.18);
+      --ui-primary: #3b82f6; --ui-focus: rgba(59,130,246,.24);
+    }
+    html { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+    body { font-family: Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing: -.01em; }
+    .app-card { border: 1px solid var(--border-strong); border-radius: .75rem; box-shadow: var(--card-shadow); }
+    .app-card-header { border-bottom: 1px solid var(--border-medium); }
+    .app-stat-box { border: 1px solid var(--border-medium); border-radius: .625rem; }
+    .app-input { border: 1px solid var(--border-medium); border-radius: .5rem; min-height: 2.625rem; font-weight: 600; transition: border-color .15s,box-shadow .15s,background-color .15s; }
+    .app-input:focus { border-color: var(--ui-primary) !important; box-shadow: 0 0 0 3px var(--ui-focus); }
+    button { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible,input:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+    .variant-card { border: 1px solid var(--border-medium); border-radius: .625rem; background: var(--bg-card); }
+    .variant-card:hover { border-color: #a1a1aa; }
+    .variant-card.active { border-color: var(--ui-primary); background: color-mix(in srgb,var(--ui-primary) 7%,var(--bg-card)); box-shadow: 0 0 0 1px var(--ui-primary); }
+    table { border-collapse: separate; border-spacing: 0; }
+    thead th { font-weight: 600; }
+    tbody tr:last-child td { border-bottom: 0; }
+    #canvas-viewport { min-height: 360px; touch-action: none; }
+    /* Адаптация планшетов и смартфонов */
+    @media (max-width: 1023px) {
+      main { max-width: 900px; }
+    }
+    @media (max-width: 640px) {
+      html { -webkit-text-size-adjust: 100%; }
+      body { font-size: 14px; }
+      header { position: relative !important; }
+      header > div {
+        padding: .75rem .875rem !important;
+        align-items: flex-start !important;
+        gap: .75rem !important;
+      }
+      header > div > div:first-child { min-width: 0; gap: .625rem !important; }
+      header h1 { max-width: none; font-size: .9rem; line-height: 1.3; }
+      header p { max-width: none; font-size: .68rem; line-height: 1.35; margin-top: .2rem; }
+      header .w-10 { width: 2.25rem; height: 2.25rem; }
+      header > div > div:last-child { flex-wrap: wrap; justify-content: flex-end; gap: .4rem !important; }
+      header #btn-theme-toggle { min-height: 40px; padding: .45rem .6rem; }
+      header > div > div:last-child > span { display: none; }
+      main {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: .875rem !important;
+        padding: .75rem !important;
+      }
+      main > aside, main > div { width: 100%; gap: .875rem !important; }
+      main section.app-card { width: 100%; border-radius: .625rem; }
+      main section.app-card.p-5 { padding: .875rem !important; }
+      main section.app-card > .app-card-header { padding: .75rem !important; }
+      main .grid.grid-cols-2 { gap: .625rem !important; }
+      .app-input { min-height: 44px; padding: .65rem .7rem !important; font-size: 16px !important; }
+      button { min-height: 40px; }
+      .variant-card { padding: .75rem !important; }
+      #variants-list { max-height: 280px; }
+      #canvas-viewport {
+        height: 58vh !important;
+        min-height: 300px;
+        max-height: 440px;
+        touch-action: pan-x pan-y;
+      }
+      #canvas-viewport > div { font-size: 10px; }
+      #canvas-viewport svg { max-width: 100%; }
+      .app-card-header > div { min-width: 0; }
+      .app-card-header > div.flex { flex-wrap: wrap; }
+      #btn-copy-acad span { max-width: 7rem; white-space: normal; line-height: 1.2; }
+      #btn-export-dxf, #btn-copy-acad, #btn-copy-table { min-height: 42px; }
+      .overflow-x-auto {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      #spec-table, #ground-table { min-width: 440px; }
+      #stat-fund-dims, #stat-margin, #stat-total-weight { overflow-wrap: anywhere; font-size: .72rem; }
+      .app-stat-box { min-width: 0; }
+    }
+    @media (max-width: 380px) {
+      header h1 { font-size: .82rem; }
+      header p { display: none; }
+      main { padding: .5rem !important; }
+      main section.app-card.p-5 { padding: .7rem !important; }
+      #canvas-viewport { min-height: 270px; height: 52vh !important; }
+      #spec-table, #ground-table { min-width: 410px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }

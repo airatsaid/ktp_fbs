@@ -1,5 +1,5 @@
 import { state } from "../core/state.js";
-import { GROUND_OFFSET } from "../data/standards.js";
+import { BLOCK_WIDTH, GROUND_OFFSET } from "../data/standards.js";
 import { computeNonOverlappingCallouts } from "../drawing/dimensions.js";
 
 export function generateDXF(sol) {
@@ -64,6 +64,31 @@ export function generateDXF(sol) {
 
       addText('DIMENSIONS', sol.fundL / 2 - 220, -250, 110, 0, `Фундамент ФБС: ${sol.fundL}x${sol.fundB} мм`);
       addText('DIMENSIONS', sol.ktpX + sol.ktpL / 2 - 200, sol.ktpY + sol.ktpB / 2, 110, 0, `КТП: ${sol.ktpL}x${sol.ktpB} мм`);
+
+      if (sol.centerSupport) {
+        const c = sol.centerSupport;
+        const label = `min 0.5 м (${Math.round(c.clearance)} мм)`;
+        const addDimLine = (x1, y1, x2, y2) => {
+          lines.push('0', 'LINE', '8', 'DIMENSIONS', '10', x1.toFixed(2), '20', (-y1).toFixed(2), '30', '0.0', '11', x2.toFixed(2), '21', (-y2).toFixed(2), '31', '0.0');
+        };
+        if (c.axis === 'horizontal') {
+          const y = c.y + c.h + 150;
+          [[BLOCK_WIDTH, c.x], [c.x + c.w, sol.fundL - BLOCK_WIDTH]].forEach(([x1, x2]) => {
+            addDimLine(x1, y, x2, y);
+            addDimLine(x1, y - 36, x1, y + 36);
+            addDimLine(x2, y - 36, x2, y + 36);
+            addText('DIMENSIONS', (x1 + x2) / 2 - 250, y - 80, 90, 0, label);
+          });
+        } else {
+          const x = c.x + c.w + 150;
+          [[BLOCK_WIDTH, c.y], [c.y + c.h, sol.fundB - BLOCK_WIDTH]].forEach(([y1, y2]) => {
+            addDimLine(x, y1, x, y2);
+            addDimLine(x - 36, y1, x + 36, y1);
+            addDimLine(x - 36, y2, x + 36, y2);
+            addText('DIMENSIONS', x - 100, (y1 + y2) / 2, 90, 90, label);
+          });
+        }
+      }
 
       lines.push('0', 'ENDSEC', '0', 'EOF');
       return lines.join('\n');
@@ -222,6 +247,20 @@ export function generateAutoCADCommandScript(sol) {
       const rightX2 = state.showGrounding ? sol.fundL + 1480 : sol.fundL + 560;
       addDimHorizontalCad(0, sol.fundL, topY2, `${sol.fundL}`, 0);
       addDimVerticalCad(0, sol.fundB, rightX2, `${sol.fundB}`, sol.fundL);
+
+      if (sol.centerSupport) {
+        const c = sol.centerSupport;
+        const label = `min 0.5 м (${Math.round(c.clearance)} мм)`;
+        if (c.axis === 'horizontal') {
+          const y = c.y + c.h + 150;
+          addDimHorizontalCad(BLOCK_WIDTH, c.x, y, label, c.y + c.h);
+          addDimHorizontalCad(c.x + c.w, sol.fundL - BLOCK_WIDTH, y, label, c.y + c.h);
+        } else {
+          const x = c.x + c.w + 150;
+          addDimVerticalCad(BLOCK_WIDTH, c.y, x, label, c.x + c.w);
+          addDimVerticalCad(c.y + c.h, sol.fundB - BLOCK_WIDTH, x, label, c.x + c.w);
+        }
+      }
 
       if (state.showGrounding) {
         cmds.push('_CECOLOR 7');

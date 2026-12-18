@@ -1,5 +1,5 @@
 import { state } from "../core/state.js";
-import { GROUND_OFFSET } from "../data/standards.js";
+import { BLOCK_WIDTH, GROUND_OFFSET } from "../data/standards.js";
 import { computeNonOverlappingCallouts, drawDimHorizontal, drawDimVertical } from "./dimensions.js";
 import { drawAngleSvg, renderBlockSectionsSvg, renderFoundationOutlineSvg } from "./sections.js";
 import { renderGroundingSvg } from "./grounding.js";
@@ -53,6 +53,21 @@ export function renderCADDrawing(sol) {
 
       // Геометрия блоков вынесена в drawing/sections.js.
       parts.push(renderBlockSectionsSvg(sol.placedBlocks, colors));
+
+      // Размеры свободных промежутков для кабельных перемычек у средней опоры.
+      if (sol.centerSupport) {
+        const c = sol.centerSupport;
+        const label = `min 0.5 м (${Math.round(c.clearance)} мм)`;
+        if (c.axis === 'horizontal') {
+          const dimY = c.y + c.h + 150;
+          parts.push(drawDimHorizontal(BLOCK_WIDTH, c.x, dimY, label, colors.dimLine));
+          parts.push(drawDimHorizontal(c.x + c.w, sol.fundL - BLOCK_WIDTH, dimY, label, colors.dimLine));
+        } else {
+          const dimX = c.x + c.w + 150;
+          parts.push(drawDimVertical(BLOCK_WIDTH, c.y, dimX, label, colors.dimLine));
+          parts.push(drawDimVertical(c.y + c.h, sol.fundB - BLOCK_WIDTH, dimX, label, colors.dimLine));
+        }
+      }
 
       // 3. Наружный контур фундамента ФБС
       parts.push(renderFoundationOutlineSvg(sol, colors));

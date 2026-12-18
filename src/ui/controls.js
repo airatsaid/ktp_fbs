@@ -132,16 +132,35 @@ export function recalculateAndRender() {
       const gapInput = document.getElementById('input-joint-gap');
       const leadInput = document.getElementById('input-ground-lead');
 
-      const rawL = parseFloat(lenInput.value) || (state.unit === 'mm' ? 4150 : 4.15);
-      const rawB = parseFloat(widInput.value) || (state.unit === 'mm' ? 2100 : 2.10);
+      // Сначала проверяем именно введённые значения. Пустые поля и значения
+      // вне диапазона не должны незаметно превращаться в допустимые.
+      const rawL = Number.parseFloat(lenInput.value);
+      const rawB = Number.parseFloat(widInput.value);
+      const rawGap = Number.parseFloat(gapInput.value);
+      const rawLead = Number.parseFloat(leadInput.value);
 
-      state.ktpLengthMm = Math.max(500, Math.round(state.unit === 'mm' ? rawL : rawL * 1000));
-      state.ktpWidthMm = Math.max(500, Math.round(state.unit === 'mm' ? rawB : rawB * 1000));
-      state.jointGapMm = Math.max(0, parseFloat(gapInput.value) || 0);
-      state.groundLeadM = Math.max(0, parseFloat(leadInput.value) ?? 2.5);
+      const inputLengthMm = state.unit === 'mm' ? rawL : rawL * 1000;
+      const inputWidthMm = state.unit === 'mm' ? rawB : rawB * 1000;
 
-      const validation = validateInputParameters({ ktpLengthMm: state.ktpLengthMm, ktpWidthMm: state.ktpWidthMm, jointGapMm: state.jointGapMm, groundLeadM: state.groundLeadM });
-      if (!validation.valid) { showToast(validation.errors[0]); return; }
+      const validation = validateInputParameters({
+        ktpLengthMm: inputLengthMm,
+        ktpWidthMm: inputWidthMm,
+        jointGapMm: rawGap,
+        groundLeadM: rawLead
+      });
+      if (!validation.valid) {
+        showToast(validation.errors[0]);
+        return;
+      }
+
+      // Нормализация выполняется только после успешной проверки исходных данных.
+      const ktpLengthMm = Math.round(inputLengthMm);
+      const ktpWidthMm = Math.round(inputWidthMm);
+
+      state.ktpLengthMm = ktpLengthMm;
+      state.ktpWidthMm = ktpWidthMm;
+      state.jointGapMm = rawGap;
+      state.groundLeadM = rawLead;
 
       state.variants = generateAllFoundationVariants(
         state.ktpLengthMm,

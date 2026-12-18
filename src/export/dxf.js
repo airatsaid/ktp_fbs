@@ -1,5 +1,6 @@
 import { state } from "../core/state.js";
 import { GROUND_OFFSET } from "../data/standards.js";
+import { computeNonOverlappingCallouts } from "../drawing/dimensions.js";
 
 export function generateDXF(sol) {
       const lines = [

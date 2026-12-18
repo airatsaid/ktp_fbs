@@ -1,6 +1,16 @@
 import { BLOCK_TYPES } from "../data/fbs-catalog.js";
 import { BLOCK_WIDTH, GROUND_OFFSET, WEIGHT_ANGLE_50x5, WEIGHT_STRIP_40x5 } from "../data/standards.js";
 
+// Локальная оценка кандидата. Не импортируем её из optimizer.js,
+// чтобы избежать циклической зависимости calculator <-> optimizer.
+function scoreDimensionCandidate(outerDim, ktpDim, rowInfo) {
+  const overhang = (outerDim - ktpDim) / 2;
+  const centerOffset = Math.abs(overhang - BLOCK_WIDTH / 2);
+  const penaltyOutOfBounds = overhang < 60 ? 100000 : 0;
+  const priorityBonus = rowInfo.count24 * 12 + rowInfo.count12 * 4 - rowInfo.blockCount * 5;
+  return penaltyOutOfBounds + centerOffset - priorityBonus;
+}
+
 export function buildLayoutSolution(ktpL, ktpB, gap, leadM, schemeType, rowLInfo, rowBInfo) {
       const placedBlocks = [];
       let fundL = 0;

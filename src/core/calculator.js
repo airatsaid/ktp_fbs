@@ -11,7 +11,7 @@ function scoreDimensionCandidate(outerDim, ktpDim, rowInfo) {
   return penaltyOutOfBounds + centerOffset - priorityBonus;
 }
 
-export function buildLayoutSolution(ktpL, ktpB, gap, leadM, schemeType, rowLInfo, rowBInfo) {
+export function buildLayoutSolution(ktpL, ktpB, gap, leadM, schemeType, rowLInfo, rowBInfo, addCenterSupport = false) {
       const placedBlocks = [];
       let fundL = 0;
       let fundB = 0;
@@ -129,6 +129,43 @@ export function buildLayoutSolution(ktpL, ktpB, gap, leadM, schemeType, rowLInfo
           });
           curY += blk.length + gap;
         });
+      }
+
+      // Дополнительная средняя опора располагается вдоль большей стороны КТП.
+      // Между торцами опорного блока и внутренними гранями наружных рядов
+      // оставляем не менее 500 мм с каждой стороны для кабельных перемычек.
+      let centerSupport = null;
+      if (addCenterSupport) {
+        const horizontal = ktpL >= ktpB;
+        const clearSpan = (horizontal ? fundL : fundB) - 2 * BLOCK_WIDTH;
+        const supportBlock = [...BLOCK_TYPES]
+          .sort((a, b) => b.length - a.length)
+          .find(block => clearSpan - block.length >= 1000);
+        if (!supportBlock) return null;
+
+        const clearance = (clearSpan - supportBlock.length) / 2;
+        const support = {
+          ...supportBlock,
+          x: horizontal ? BLOCK_WIDTH + clearance : (fundL - BLOCK_WIDTH) / 2,
+          y: horizontal ? (fundB - BLOCK_WIDTH) / 2 : BLOCK_WIDTH + clearance,
+          w: horizontal ? supportBlock.length : BLOCK_WIDTH,
+          h: horizontal ? BLOCK_WIDTH : supportBlock.length,
+          orientation: horizontal ? 'horizontal' : 'vertical',
+          isCenterSupport: true
+        };
+        placedBlocks.push(support);
+        centerSupport = {
+          id: supportBlock.id,
+          code: supportBlock.code,
+          length: supportBlock.length,
+          orientation: support.orientation,
+          x: support.x,
+          y: support.y,
+          w: support.w,
+          h: support.h,
+          clearance,
+          axis: horizontal ? 'horizontal' : 'vertical'
+        };
       }
 
       const ktpX = (fundL - ktpL) / 2;
